@@ -12,3 +12,4 @@ PyMySQL>=1.1
 alembic>=1.13
 gunicorn>=22
 pytest>=8
+PyJWT>=2.8,<3
