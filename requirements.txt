@@ -1,0 +1,14 @@
+Flask>=3.0
+numpy
+pandas
+scipy
+statsmodels>=0.14
+scikit-learn>=1.2
+joblib
+
+openpyxl>=3.1
+SQLAlchemy>=2.0,<3
+PyMySQL>=1.1
+alembic>=1.13
+gunicorn>=22
+pytest>=8
