@@ -1,25 +1,44 @@
-from flask import Flask, jsonify, request, g, abort
-from sqlalchemy import text
-from routes.integrations import bp as integration_bp
-import uuid
-from config import Config
-from routes.dataset_routes import bp as dataset_bp
 import os
+import uuid
+
+from flask import Flask, abort, g, jsonify, request
+from redis import Redis
+from redis.exceptions import RedisError
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+from werkzeug.exceptions import HTTPException
+
+from config import Config
 from platform_core.database import engine
-from platform_core.security import bp as auth_bp, protect
-from routes.business import bp as business_bp
-from routes.intelligence import bp as intelligence_bp
-from routes.reports import bp as reports_bp
+from platform_core.security import bp as auth_bp
+from platform_core.security import protect
+from routes.admin import assignments_bp as admin_assignments_bp
 from routes.admin import bp as admin_bp
 from routes.advanced_routes import bp as advanced_bp
+from routes.business import bp as business_bp
+from routes.dataset_routes import bp as dataset_bp
+from routes.integrations import bp as integration_bp
+from routes.intelligence import bp as intelligence_bp
+from routes.reports import bp as reports_bp
+
 
 def create_app():
     app = Flask(__name__)
     app.config.from_object(Config)
     secret=os.environ.get("JWT_SECRET", "")
     if len(secret)<32: raise RuntimeError("JWT_SECRET must contain at least 32 characters")
-    app.config.update(JWT_SECRET=secret, MAX_CONTENT_LENGTH=16*1024*1024)
+    app.config.update(JWT_SECRET=secret, MAX_CONTENT_LENGTH=Config.MAX_CONTENT_LENGTH)
     app.extensions["database"]=engine()
+    from services.advanced_service import AdvancedService
+    from services.dataset_service import DatasetService
+    app.extensions["advanced_service"] = AdvancedService(
+        root=Config.MODEL_DIR / 'advanced',
+        database=app.extensions["database"],
+    )
+    app.extensions["dataset_service"] = DatasetService(
+        root=Config.DATASET_DIR,
+        database=app.extensions["database"],
+    )
     @app.before_request
     def request_context():
         g.request_id=str(uuid.uuid4())
@@ -49,16 +68,17 @@ def create_app():
     @app.get('/api/v1/ready')
     def ready():
         try:
-            import redis
             with app.extensions['database'].connect() as c: c.execute(text('SELECT 1'))
-            redis.Redis.from_url(os.environ.get('REDIS_URL','redis://redis:6379/0')).ping()
+            Redis.from_url(os.environ.get('REDIS_URL','redis://redis:6379/0')).ping()
             return jsonify(data={'ready':True})
-        except Exception: return jsonify(data={'ready':False}),503
+        except (OSError, RedisError, SQLAlchemyError, ValueError):
+            return jsonify(data={'ready':False}),503
     @app.get('/api/v1/health')
     def api_health(): return jsonify(data={'healthy':True})
     app.register_blueprint(intelligence_bp)
     app.register_blueprint(reports_bp)
     app.register_blueprint(admin_bp)
+    app.register_blueprint(admin_assignments_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(business_bp)
     app.register_blueprint(advanced_bp)
@@ -69,6 +89,9 @@ def create_app():
     @app.errorhandler(500)
     def internal_error(error):
         return jsonify(error='Internal server error'), 500
+    @app.errorhandler(HTTPException)
+    def http_error(error):
+        return jsonify(error=error.description), error.code
     return app
 
 app = create_app()

@@ -1,5 +1,24 @@
 import os
-from sqlalchemy import MetaData, Table, Column, Integer, String, DateTime, Numeric, ForeignKey, JSON, Text, UniqueConstraint, Index, create_engine, func
+
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    CheckConstraint,
+    Column,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    MetaData,
+    Numeric,
+    String,
+    Table,
+    Text,
+    UniqueConstraint,
+    create_engine,
+    func,
+)
+
 metadata = MetaData()
 def table(name,*cols):
     return Table(name,metadata,Column('id',Integer,primary_key=True),*cols,Column('created_at',DateTime,server_default=func.now(),nullable=False))
@@ -17,7 +36,7 @@ customers=table('customers',s('name'),fk('territory_id','territories'),fk('sales
 product_categories=table('product_categories',s('name',True))
 products=table('products',s('sku',True),s('name'),fk('category_id','product_categories'))
 orders=table('orders',s('external_id',True),fk('customer_id','customers'),Column('ordered_at',DateTime,nullable=False,index=True))
-order_items=table('order_items',fk('order_id','orders'),fk('product_id','products'),Column('quantity',Integer,nullable=False),money('unit_price'))
+order_items=table('order_items',fk('order_id','orders'),fk('product_id','products'),Column('quantity',Integer,nullable=False),money('unit_price'),UniqueConstraint('order_id','product_id'))
 sales_activities=table('sales_activities',fk('customer_id','customers'),fk('user_id','users'),s('kind'),Column('notes',Text))
 opportunities=table('opportunities',fk('customer_id','customers'),s('kind'),s('status'),money('estimated_value'),Column('score',Numeric(6,3)),Column('reasons',JSON))
 data_sources=table('data_sources',s('name',True),s('kind'),Column('config',JSON))
@@ -32,4 +51,78 @@ reports=table('reports',fk('user_id','users'),s('status'),Column('parameters',JS
 audit_logs=table('audit_logs',Column('user_id',Integer,ForeignKey('users.id')),s('action'),Column('details',JSON))
 Index('ix_orders_customer_date',orders.c.customer_id,orders.c.ordered_at)
 Index('ix_customers_territory_rep',customers.c.territory_id,customers.c.sales_rep_id)
+
+CORE_TABLES = tuple(metadata.tables.values())
+
+sales_returns = Table(
+    'sales_returns',
+    metadata,
+    Column('id', Integer, primary_key=True),
+    Column('external_id', String(255), nullable=False),
+    Column('order_id', Integer, ForeignKey('orders.id'), nullable=False, index=True),
+    Column('product_id', Integer, ForeignKey('products.id'), nullable=False, index=True),
+    Column('returned_at', DateTime, nullable=False, index=True),
+    Column('quantity', Integer, nullable=False),
+    money('refund_amount'),
+    Column('created_at', DateTime, server_default=func.now(), nullable=False),
+    UniqueConstraint('external_id', 'product_id'),
+    CheckConstraint('quantity > 0', name='ck_sales_returns_positive_quantity'),
+    CheckConstraint('refund_amount >= 0', name='ck_sales_returns_nonnegative_amount'),
+)
+RETURN_TABLES = (sales_returns,)
+
+advanced_models = Table(
+    'advanced_models', metadata,
+    Column('id', String(36), primary_key=True),
+    Column('name', String(255), nullable=False),
+    Column('model_type', String(64), nullable=False),
+    Column('version', Integer, nullable=False),
+    Column('active', Boolean, nullable=False, default=False),
+    Column('model_metadata', JSON, nullable=False),
+    Column('artifact_path', String(255), nullable=False),
+    Column('created_at', DateTime, server_default=func.now(), nullable=False),
+    UniqueConstraint('name', 'version'),
+)
+advanced_training_jobs = Table(
+    'advanced_training_jobs', metadata,
+    Column('id', String(36), primary_key=True),
+    Column('status', String(32), nullable=False),
+    Column('result', JSON),
+    Column('created_at', DateTime, server_default=func.now(), nullable=False),
+    Column('updated_at', DateTime, server_default=func.now(), nullable=False),
+)
+prediction_history = Table(
+    'prediction_history', metadata,
+    Column('id', String(36), primary_key=True),
+    Column('model_id', String(36), ForeignKey('advanced_models.id'), nullable=False, index=True),
+    Column('result', JSON, nullable=False),
+    Column('created_at', DateTime, server_default=func.now(), nullable=False),
+)
+datasets = Table(
+    'datasets', metadata,
+    Column('id', String(36), primary_key=True),
+    Column('owner_id', Integer, ForeignKey('users.id'), nullable=False, index=True),
+    Column('filename', String(255), nullable=False),
+    Column('row_count', Integer, nullable=False),
+    Column('column_count', Integer, nullable=False),
+    Column('created_at', DateTime, server_default=func.now(), nullable=False),
+)
+EXTENSION_TABLES = (advanced_models, advanced_training_jobs, prediction_history, datasets)
+
+revoked_access_tokens = Table(
+    'revoked_access_tokens',
+    metadata,
+    Column('token_hash', String(64), primary_key=True),
+    Column('expires_at', DateTime, nullable=False, index=True),
+)
+TOKEN_REVOCATION_TABLES = (revoked_access_tokens,)
+
+disabled_users = Table(
+    'disabled_users',
+    metadata,
+    Column('user_id', Integer, ForeignKey('users.id'), primary_key=True),
+    Column('disabled_at', DateTime, server_default=func.now(), nullable=False),
+)
+DISABLED_USER_TABLES = (disabled_users,)
+
 def engine(): return create_engine(os.environ['DATABASE_URL'],pool_pre_ping=True)

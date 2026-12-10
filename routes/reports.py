@@ -1,14 +1,18 @@
-import csv, io
-from flask import Blueprint, jsonify, request, g, abort, Response
-from sqlalchemy import select, insert
-from platform_core.database import reports, customers
+import csv
+import io
+
+from flask import Blueprint, Response, abort, g, jsonify
+from sqlalchemy import insert, select
+
+from platform_core.database import customers, reports
 from platform_core.security import db
-from routes.business import sales, revenue, rows
+from routes.business import revenue, rows, sales
+
 bp=Blueprint('reports',__name__,url_prefix='/api/v1/reports')
 @bp.post('')
 def create():
     data=rows(sales(customers.c.id,customers.c.name,revenue.label('revenue')).group_by(customers.c.id,customers.c.name))
-    snapshot=[dict(id=r['id'],name=r['name'],revenue=str(r['revenue'])) for r in data]
+    snapshot=[{'id': r['id'],'name': r['name'],'revenue': str(r['revenue'])} for r in data]
     with db().begin() as c:
         id=c.execute(insert(reports).values(user_id=g.user['id'],status='completed',parameters={'rows':snapshot})).inserted_primary_key[0]
     return jsonify(data={'id':id,'status':'completed'}),201

@@ -1,0 +1,605 @@
+openapi: 3.1.0
+info:
+  title: Sales Intelligence API
+  version: 1.0.0
+servers:
+  - url: /
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/health:
+    get:
+      operationId: health
+      security: []
+      responses:
+        '200':
+          description: API process is responsive.
+  /api/v1/ready:
+    get:
+      operationId: readiness
+      security: []
+      responses:
+        '200':
+          description: Database and Redis are ready.
+        '503':
+          description: A required dependency is unavailable.
+  /api/v1/auth/login:
+    post:
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: {type: string, format: email}
+                password: {type: string, format: password}
+      responses:
+        '200': {description: Access and refresh tokens.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {description: Invalid credentials.}
+        '429': {description: Login rate limit exceeded.}
+  /api/v1/auth/refresh:
+    post:
+      operationId: refreshTokens
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refresh_token]
+              properties:
+                refresh_token: {type: string}
+      responses:
+        '200': {description: Rotated access and refresh tokens.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {description: Invalid, expired, or revoked refresh token.}
+  /api/v1/auth/logout:
+    post:
+      operationId: logout
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refresh_token]
+              properties:
+                refresh_token: {type: string}
+      responses:
+        '204': {description: Refresh token revoked.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {description: Missing or invalid access token.}
+  /api/v1/auth/me:
+    get:
+      operationId: currentUser
+      responses:
+        '200': {description: Authenticated user.}
+        '401': {description: Missing or invalid access token.}
+  /api/v1/users:
+    get:
+      operationId: listUsers
+      responses:
+        '200': {description: Up to 100 users.}
+        '403': {description: Admin role required.}
+    post:
+      operationId: createUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, role]
+              properties:
+                email: {type: string, format: email}
+                password: {type: string, minLength: 12}
+                role: {type: string, enum: [admin, analyst, territory_manager, sales_rep]}
+      responses:
+        '201': {description: User created.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {description: Admin role required.}
+  /api/v1/users/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      operationId: getUser
+      responses:
+        '200': {description: User details.}
+        '403': {description: Admin role required.}
+        '404': {description: User not found.}
+    patch:
+      operationId: updateUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email: {type: string, format: email}
+                role: {type: string, enum: [admin, analyst, territory_manager, sales_rep]}
+      responses:
+        '200': {description: Updated user.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {description: Admin role required.}
+        '404': {description: User not found.}
+    delete:
+      operationId: deleteUser
+      responses:
+        '204': {description: User deleted.}
+        '403': {description: Admin role required.}
+        '404': {description: User not found.}
+  /api/v1/users/{id}/status:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    patch:
+      operationId: setUserStatus
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [active]
+              properties:
+                active: {type: boolean}
+      responses:
+        '200': {description: User status updated.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {description: Admin role required.}
+        '404': {description: User not found.}
+  /api/v1/users/{id}/territories:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    put:
+      operationId: assignManagerTerritories
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [territory_ids]
+              properties:
+                territory_ids:
+                  type: array
+                  uniqueItems: true
+                  items: {type: integer, minimum: 1}
+      responses:
+        '200': {description: Manager territories replaced.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {description: Admin role required.}
+        '404': {description: User not found.}
+  /api/v1/admin/customers/{id}/assignment:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    put:
+      operationId: reassignCustomer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [territory_id, sales_rep_id]
+              properties:
+                territory_id: {type: integer, minimum: 1}
+                sales_rep_id: {type: integer, minimum: 1}
+      responses:
+        '200': {description: Customer assignment updated.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {description: Admin role required.}
+        '404': {description: Customer not found.}
+  /api/v1/customers:
+    get:
+      operationId: listCustomers
+      parameters:
+        - {$ref: '#/components/parameters/limit'}
+        - {$ref: '#/components/parameters/offset'}
+        - in: query
+          name: name
+          schema: {type: string}
+        - in: query
+          name: territory_id
+          schema: {type: integer, minimum: 1}
+        - in: query
+          name: sales_rep_id
+          schema: {type: integer, minimum: 1}
+        - in: query
+          name: sort_by
+          schema: {type: string, enum: [id, name, territory_id, sales_rep_id]}
+        - in: query
+          name: sort_order
+          schema: {type: string, enum: [asc, desc]}
+      responses:
+        '200': {description: Customers restricted to the caller's scope.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {description: Missing or invalid access token.}
+  /api/v1/customers/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      operationId: getCustomer
+      responses:
+        '200': {description: Customer details.}
+        '404': {description: Customer not found or outside caller scope.}
+  /api/v1/customers/{id}/purchase-history:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      operationId: customerPurchaseHistory
+      responses:
+        '200': {description: Scoped purchase history.}
+        '404': {description: Customer not found or outside caller scope.}
+  /api/v1/customers/{id}/insights:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      operationId: customerInsights
+      responses:
+        '200': {description: Scoped customer insights.}
+        '404': {description: Customer not found or outside caller scope.}
+  /api/v1/customers/{id}/recommended-actions:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      operationId: recommendedActions
+      responses:
+        '200': {description: Rule-based recommended actions.}
+        '404': {description: Customer not found or outside caller scope.}
+  /api/v1/territories:
+    get:
+      operationId: listTerritories
+      parameters:
+        - {$ref: '#/components/parameters/limit'}
+        - {$ref: '#/components/parameters/offset'}
+      responses:
+        '200': {description: Territories visible to the caller.}
+  /api/v1/territories/compare:
+    get:
+      operationId: compareTerritories
+      parameters:
+        - {$ref: '#/components/parameters/limit'}
+        - {$ref: '#/components/parameters/offset'}
+      responses:
+        '200': {description: Scoped territory comparison.}
+  /api/v1/territories/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      operationId: getTerritory
+      responses:
+        '200': {description: Territory details.}
+        '404': {description: Territory not found or outside caller scope.}
+  /api/v1/territories/{id}/performance:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      operationId: territoryPerformance
+      responses:
+        '200': {description: Scoped territory performance.}
+        '404': {description: Territory not found or outside caller scope.}
+  /api/v1/dashboard/summary:
+    get:
+      operationId: dashboardSummary
+      responses:
+        '200': {description: Scoped dashboard totals.}
+  /api/v1/dashboard/top-customers:
+    get:
+      operationId: topCustomers
+      parameters:
+        - {$ref: '#/components/parameters/limit'}
+        - {$ref: '#/components/parameters/offset'}
+      responses:
+        '200': {description: Scoped ranked customers.}
+  /api/v1/dashboard/top-products:
+    get:
+      operationId: topProducts
+      parameters:
+        - {$ref: '#/components/parameters/limit'}
+        - {$ref: '#/components/parameters/offset'}
+      responses:
+        '200': {description: Scoped ranked products.}
+  /api/v1/dashboard/revenue-trend:
+    get:
+      operationId: revenueTrend
+      responses:
+        '200': {description: Scoped monthly revenue series.}
+  /api/v1/opportunities/win-back:
+    get:
+      operationId: winBackOpportunities
+      responses:
+        '200': {description: Scoped win-back candidates.}
+  /api/v1/opportunities/expansion:
+    get:
+      operationId: expansionOpportunities
+      responses:
+        '200': {description: Scoped expansion candidates.}
+  /api/v1/opportunities/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    patch:
+      operationId: updateOpportunity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: {type: string, enum: [open, in_progress, won, lost]}
+      responses:
+        '200': {description: Opportunity updated.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {description: Opportunity not found or outside caller scope.}
+  /api/v1/reports:
+    post:
+      operationId: createReport
+      responses:
+        '201': {description: Report created from scoped data.}
+  /api/v1/reports/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      operationId: getReport
+      responses:
+        '200': {description: Report status.}
+        '404': {description: Report not found.}
+  /api/v1/reports/{id}/download:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      operationId: downloadReport
+      responses:
+        '200':
+          description: CSV report.
+          content:
+            text/csv:
+              schema: {type: string}
+        '404': {description: Report not found.}
+  /api/v1/datasets:
+    get:
+      operationId: listDatasets
+      responses:
+        '200': {description: Datasets owned by the caller, or all datasets for admins.}
+  /api/v1/datasets/upload:
+    post:
+      operationId: uploadDataset
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, format: binary}
+      responses:
+        '201': {description: Dataset uploaded.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '413': {description: Upload exceeds the configured request limit.}
+  /api/v1/datasets/{id}/preview:
+    parameters:
+      - $ref: '#/components/parameters/datasetId'
+    get:
+      operationId: previewDataset
+      parameters:
+        - {$ref: '#/components/parameters/limit'}
+        - {$ref: '#/components/parameters/offset'}
+      responses:
+        '200': {description: Dataset preview.}
+        '404': {description: Dataset not found or outside caller scope.}
+  /api/v1/datasets/{id}/columns:
+    parameters:
+      - $ref: '#/components/parameters/datasetId'
+    get:
+      operationId: datasetColumns
+      responses:
+        '200': {description: Dataset column metadata.}
+        '404': {description: Dataset not found or outside caller scope.}
+  /api/v1/datasets/{id}/statistics:
+    parameters:
+      - $ref: '#/components/parameters/datasetId'
+    get:
+      operationId: datasetStatistics
+      responses:
+        '200': {description: Dataset statistics.}
+        '404': {description: Dataset not found or outside caller scope.}
+  /api/v1/datasets/{id}:
+    parameters:
+      - $ref: '#/components/parameters/datasetId'
+    delete:
+      operationId: deleteDataset
+      responses:
+        '204': {description: Dataset deleted.}
+        '404': {description: Dataset not found or outside caller scope.}
+  /api/v1/data-sources:
+    post:
+      operationId: createDataSource
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, kind]
+              properties:
+                name: {type: string, maxLength: 255}
+                kind: {type: string, enum: [mysql, rest, crm, erp]}
+      responses:
+        '201': {description: Data source created.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {description: Admin role required.}
+  /api/v1/ingestion/upload:
+    post:
+      operationId: uploadIngestionFile
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, format: binary}
+      responses:
+        '201': {description: Ingestion job created.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '413': {description: Upload exceeds the configured request limit.}
+  /api/v1/ingestion/{sid}/sync:
+    parameters:
+      - name: sid
+        in: path
+        required: true
+        schema: {type: integer, minimum: 1}
+    post:
+      operationId: syncDataSource
+      responses:
+        '201': {description: Ingestion job created.}
+        '404': {description: Data source not found.}
+  /api/v1/ingestion/jobs/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      operationId: getIngestionJob
+      responses:
+        '200': {description: Ingestion job status and row counts.}
+        '404': {description: Job not found.}
+  /api/v1/models/train:
+    post:
+      operationId: trainModel
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [model_type, features, target, date_column, feature_timestamp]
+              properties:
+                model_type:
+                  type: string
+                  enum: [ols, gls, glm, random_forest_regression, random_forest_classification, lasso, elastic_net]
+                features: {type: array, items: {type: string}, maxItems: 100}
+                target: {type: string}
+                date_column: {type: string}
+                feature_timestamp: {type: string}
+                label_timestamp: {type: string}
+                dataset_id: {type: string, format: uuid}
+                async: {type: boolean, default: true}
+                parameters: {type: object}
+                grid:
+                  type: object
+                  description: Expanded parameter combinations are limited to 10.
+                horizon_days: {type: integer, minimum: 1, maximum: 3650, default: 30}
+                churn_days: {type: integer, minimum: 1, maximum: 3650, default: 90}
+                cv_splits: {type: integer, minimum: 2, maximum: 4, default: 3}
+      responses:
+        '201': {description: Model trained synchronously.}
+        '202': {description: Model training job queued.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+  /api/v1/models:
+    get:
+      operationId: listModels
+      responses:
+        '200': {description: Model versions.}
+  /api/v1/models/{id}/metrics:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    get:
+      operationId: modelMetrics
+      responses:
+        '200': {description: Model metrics and metadata.}
+        '404': {description: Model not found.}
+  /api/v1/models/{id}/activate:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    post:
+      operationId: activateModel
+      responses:
+        '200': {description: Activated model version.}
+        '404': {description: Model not found.}
+  /api/v1/models/jobs/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    get:
+      operationId: trainingJob
+      responses:
+        '200': {description: Persisted training job status.}
+        '404': {description: Job not found.}
+  /api/v1/predictions:
+    post:
+      operationId: createPredictions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [model_id, data]
+              properties:
+                model_id: {type: string, format: uuid}
+                data: {type: array, items: {type: object}}
+      responses:
+        '200': {description: Prediction results.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+  /api/v1/predictions/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    get:
+      operationId: getPrediction
+      responses:
+        '200': {description: Persisted prediction result.}
+        '404': {description: Prediction not found.}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    id:
+      name: id
+      in: path
+      required: true
+      schema: {type: integer, minimum: 1}
+    datasetId:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    limit:
+      name: limit
+      in: query
+      schema: {type: integer, minimum: 1, maximum: 100}
+    offset:
+      name: offset
+      in: query
+      schema: {type: integer, minimum: 0}
+  responses:
+    BadRequest:
+      description: Invalid request.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error: {type: string}

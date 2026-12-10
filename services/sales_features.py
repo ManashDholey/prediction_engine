@@ -1,12 +1,35 @@
 """Point-in-time customer features and descriptive analytics."""
+from collections import Counter
+from itertools import combinations
+
 import pandas as pd
 from scipy.stats import mannwhitneyu
-from itertools import combinations
-from collections import Counter
+
 
 def features(orders, as_of):
-    frame=pd.DataFrame(orders).copy(); cutoff=pd.Timestamp(as_of)
-    frame['ordered_at']=pd.to_datetime(frame['ordered_at']); frame=frame[frame.ordered_at<cutoff]
+    columns = [
+        'customer_id',
+        'frequency',
+        'monetary',
+        'recency',
+        'frequency_score',
+        'monetary_score',
+        'recency_score',
+        'segment',
+    ]
+    frame=pd.DataFrame(orders).copy()
+    if frame.empty:
+        return pd.DataFrame(columns=columns)
+    required = {'customer_id', 'ordered_at', 'revenue'}
+    if not required.issubset(frame.columns):
+        raise ValueError('Orders require customer_id, ordered_at, and revenue')
+    cutoff=pd.Timestamp(as_of)
+    frame['ordered_at']=pd.to_datetime(frame['ordered_at'], errors='coerce')
+    frame['revenue']=pd.to_numeric(frame['revenue'], errors='coerce').fillna(0)
+    frame=frame.dropna(subset=['customer_id', 'ordered_at'])
+    frame=frame[frame.ordered_at<cutoff]
+    if frame.empty:
+        return pd.DataFrame(columns=columns)
     result=frame.groupby('customer_id').agg(frequency=('ordered_at','size'),monetary=('revenue','sum'),last=('ordered_at','max'))
     result['recency']=(cutoff-result.pop('last')).dt.days
     for col in ('frequency','monetary','recency'):

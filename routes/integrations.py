@@ -1,9 +1,19 @@
-from flask import Blueprint,request,jsonify,abort,g
-from sqlalchemy import insert,select
-from platform_core.database import data_sources,ingestion_jobs
+import zipfile
+
+from flask import Blueprint, abort, g, jsonify, request
+from sqlalchemy import insert, select
+
+from platform_core.database import data_sources, ingestion_jobs
 from platform_core.security import db
-from services.connectors import FileConnector,MySQLConnector,RESTConnector,MockConnector
+from services.connectors import (
+    FileConnector,
+    MockConnector,
+    MySQLConnector,
+    RESTConnector,
+)
 from services.ingestion import ingest
+from utils.http import json_object
+
 bp=Blueprint('integrations',__name__,url_prefix='/api/v1')
 @bp.before_request
 def admin_only():
@@ -15,15 +25,30 @@ def run(sid,adapter):
     ingest(db(),job,adapter); return jsonify(data={'job_id':job}),201
 @bp.post('/data-sources')
 def create():
-    p=request.get_json(); kind=p.get('kind'); name=p.get('name')
-    if kind not in {'mysql','rest','crm','erp'} or not isinstance(name,str) or not 0<len(name)<=255: abort(400)
+    p=json_object(); kind=p.get('kind'); name=p.get('name')
+    if not isinstance(kind, str) or kind not in {'mysql','rest','crm','erp'} or not isinstance(name,str) or not 0<len(name)<=255: abort(400)
     return jsonify(data={'id':source(name,kind)}),201
 @bp.post('/ingestion/upload')
 def upload():
     import uuid
     f=request.files.get('file'); kind=f.filename.rsplit('.',1)[-1].lower() if f and f.filename else ''
     if kind not in {'csv','xlsx'}: abort(400)
-    return run(source('upload-'+str(uuid.uuid4()),kind),FileConnector(f.stream,kind))
+    if kind == 'xlsx':
+        if not zipfile.is_zipfile(f.stream):
+            abort(400, description='Uploaded XLSX is not a valid Excel file')
+        f.stream.seek(0)
+    else:
+        prefix = f.stream.read(4096)
+        f.stream.seek(0)
+        if b'\x00' in prefix or not prefix.strip():
+            abort(400, description='Uploaded CSV is not valid text')
+    try:
+        return run(
+            source('upload-'+str(uuid.uuid4()),kind),
+            FileConnector(f.stream,kind),
+        )
+    except ValueError as error:
+        abort(400, description=str(error))
 @bp.post('/ingestion/<int:sid>/sync')
 def sync(sid):
     with db().connect() as c: kind=c.execute(select(data_sources.c.kind).where(data_sources.c.id==sid)).scalar()

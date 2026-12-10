@@ -24,4 +24,10 @@ erDiagram
     territories ||--o{ sales_summary_monthly : references
     users ||--o{ reports : references
     users ||--o{ audit_logs : references
+    users ||--o{ datasets : owns
+    advanced_models ||--o{ prediction_history : records
 ```
+
+`advanced_training_jobs` stores asynchronous training state and has no relational
+foreign keys. Dataset payloads and model artifacts are files on the configured
+shared volumes; their metadata and ownership records are stored in MySQL.

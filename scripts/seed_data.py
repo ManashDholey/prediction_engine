@@ -1,8 +1,21 @@
 """Seed an empty development database with deterministic synthetic sales."""
 import random
-from datetime import datetime,timedelta
-from platform_core.database import engine,roles,users,territories,customers,product_categories,products,orders,order_items
-from sqlalchemy import insert,select,func
+from datetime import datetime, timedelta, timezone
+
+from sqlalchemy import func, insert, select
+
+from platform_core.database import (
+    customers,
+    engine,
+    order_items,
+    orders,
+    product_categories,
+    products,
+    roles,
+    territories,
+    users,
+)
+
 
 def seed():
     rng=random.Random(42)
@@ -14,7 +27,7 @@ def seed():
         reps=[c.execute(insert(users).values(email=f'rep{i}@example.invalid',password_hash='disabled-synthetic-account',role_id=role)).inserted_primary_key[0] for i in range(70)]
         cat=c.execute(insert(product_categories).values(name='Synthetic products')).inserted_primary_key[0]
         ps=[c.execute(insert(products).values(sku=f'S{i}',name=f'Product {i}',category_id=cat)).inserted_primary_key[0] for i in range(20)]
-        start=datetime.utcnow()-timedelta(days=1095)
+        start=datetime.now(timezone.utc).replace(tzinfo=None)-timedelta(days=1095)
         for i in range(2000):
             cid=c.execute(insert(customers).values(name=f'Customer {i}',territory_id=ts[i%5],sales_rep_id=reps[i%70])).inserted_primary_key[0]
             for month in range(36 if i%5 else 24):

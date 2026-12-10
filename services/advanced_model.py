@@ -1,18 +1,31 @@
 """Fold-local preprocessing and common estimator interface."""
+import joblib
 import numpy as np
 import pandas as pd
 import statsmodels.api as sm
 from sklearn.base import BaseEstimator
 from sklearn.compose import ColumnTransformer
+from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
+from sklearn.impute import SimpleImputer
+from sklearn.linear_model import ElasticNet, Lasso
+from sklearn.metrics import (
+    auc,
+    average_precision_score,
+    confusion_matrix,
+    f1_score,
+    mean_absolute_error,
+    mean_squared_error,
+    precision_recall_curve,
+    precision_score,
+    r2_score,
+    recall_score,
+    roc_auc_score,
+)
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
-from sklearn.impute import SimpleImputer
-from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
-from sklearn.linear_model import Lasso, ElasticNet
-from sklearn.metrics import (mean_absolute_error, mean_squared_error, r2_score, precision_score, recall_score, f1_score, roc_auc_score, average_precision_score, confusion_matrix, precision_recall_curve, auc)
 from statsmodels.stats.outliers_influence import variance_inflation_factor
 from statsmodels.stats.stattools import durbin_watson, jarque_bera
-import joblib
+
 
 class Model(BaseEstimator):
     def __init__(self, kind, parameters=None):
@@ -73,8 +86,8 @@ class Model(BaseEstimator):
         if self.classification:
             prob=self.probabilities(X); both=len(np.unique(y))==2
             precision,recall,_=precision_recall_curve(y,prob) if both else ([],[],[])
-            return dict(precision=precision_score(y,pred,zero_division=0),recall=recall_score(y,pred,zero_division=0),f1=f1_score(y,pred,zero_division=0),roc_auc=roc_auc_score(y,prob) if both else None,pr_auc=auc(recall,precision) if both else None,average_precision=average_precision_score(y,prob) if both else None,confusion_matrix=confusion_matrix(y,pred,labels=[0,1]).tolist())
-        return dict(mae=mean_absolute_error(y,pred),rmse=float(np.sqrt(mean_squared_error(y,pred))),r2=r2_score(y,pred))
+            return {'precision': precision_score(y,pred,zero_division=0),'recall': recall_score(y,pred,zero_division=0),'f1': f1_score(y,pred,zero_division=0),'roc_auc': roc_auc_score(y,prob) if both else None,'pr_auc': auc(recall,precision) if both else None,'average_precision': average_precision_score(y,prob) if both else None,'confusion_matrix': confusion_matrix(y,pred,labels=[0,1]).tolist()}
+        return {'mae': mean_absolute_error(y,pred),'rmse': float(np.sqrt(mean_squared_error(y,pred))),'r2': r2_score(y,pred)}
 
     def explain(self):
         e=self.estimator
