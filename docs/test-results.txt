@@ -1,0 +1,376 @@
+............                                                             [100%]
+=============================== warnings summary ===============================
+tests/test_advanced.py::test_models[ols]
+  /opt/pyvenv/lib/python3.13/site-packages/pandas/core/dtypes/inference.py:334: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9d851131f0>
+    def is_hashable(obj) -> TypeGuard[Hashable]:
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[glm]
+  /opt/pyvenv/lib/python3.13/site-packages/pandas/core/dtypes/inference.py:300: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da7314e50>
+    all(hasattr(obj, attr) for attr in dict_like_attrs)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[glm]
+  /opt/pyvenv/lib/python3.13/site-packages/pandas/core/dtypes/inference.py:300: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da73154e0>
+    all(hasattr(obj, attr) for attr in dict_like_attrs)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[glm]
+  /opt/pyvenv/lib/python3.13/site-packages/pandas/core/dtypes/inference.py:300: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da73153f0>
+    all(hasattr(obj, attr) for attr in dict_like_attrs)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[glm]
+  /opt/pyvenv/lib/python3.13/site-packages/pandas/core/dtypes/inference.py:300: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da73157b0>
+    all(hasattr(obj, attr) for attr in dict_like_attrs)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[glm]
+  /opt/pyvenv/lib/python3.13/site-packages/pandas/core/dtypes/inference.py:300: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da73156c0>
+    all(hasattr(obj, attr) for attr in dict_like_attrs)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[glm]
+  /opt/pyvenv/lib/python3.13/site-packages/pandas/core/dtypes/inference.py:300: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da73162f0>
+    all(hasattr(obj, attr) for attr in dict_like_attrs)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[glm]
+  /opt/pyvenv/lib/python3.13/site-packages/pandas/core/dtypes/inference.py:300: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da73163e0>
+    all(hasattr(obj, attr) for attr in dict_like_attrs)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[glm]
+  /opt/pyvenv/lib/python3.13/site-packages/pandas/core/dtypes/inference.py:300: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da7316c50>
+    all(hasattr(obj, attr) for attr in dict_like_attrs)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[glm]
+  /opt/pyvenv/lib/python3.13/site-packages/pandas/core/dtypes/inference.py:300: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da7357100>
+    all(hasattr(obj, attr) for attr in dict_like_attrs)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[glm]
+  /opt/pyvenv/lib/python3.13/site-packages/pandas/core/dtypes/inference.py:300: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da7355c60>
+    all(hasattr(obj, attr) for attr in dict_like_attrs)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[glm]
+  /opt/pyvenv/lib/python3.13/site-packages/pandas/core/dtypes/inference.py:300: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da7355d50>
+    all(hasattr(obj, attr) for attr in dict_like_attrs)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[glm]
+  /opt/pyvenv/lib/python3.13/site-packages/pandas/core/dtypes/inference.py:300: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da73571f0>
+    all(hasattr(obj, attr) for attr in dict_like_attrs)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[glm]
+  /opt/pyvenv/lib/python3.13/site-packages/pandas/core/dtypes/inference.py:300: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da7354d60>
+    all(hasattr(obj, attr) for attr in dict_like_attrs)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[glm]
+  /opt/pyvenv/lib/python3.13/site-packages/pandas/core/dtypes/inference.py:300: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da7357970>
+    all(hasattr(obj, attr) for attr in dict_like_attrs)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[glm]
+  /opt/pyvenv/lib/python3.13/site-packages/pandas/core/dtypes/inference.py:300: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da73573d0>
+    all(hasattr(obj, attr) for attr in dict_like_attrs)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[glm]
+  /opt/pyvenv/lib/python3.13/site-packages/pandas/core/dtypes/inference.py:300: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da588ed40>
+    all(hasattr(obj, attr) for attr in dict_like_attrs)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[random_forest_classification]
+  /opt/pyvenv/lib/python3.13/site-packages/pandas/core/array_algos/take.py:131: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da7356200>
+    indexer = ensure_platform_int(indexer)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[random_forest_classification]
+  /opt/pyvenv/lib/python3.13/site-packages/pandas/core/array_algos/take.py:131: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da7355f30>
+    indexer = ensure_platform_int(indexer)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[random_forest_classification]
+  /opt/pyvenv/lib/python3.13/site-packages/pandas/core/array_algos/take.py:131: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da7356020>
+    indexer = ensure_platform_int(indexer)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[random_forest_classification]
+  /opt/pyvenv/lib/python3.13/site-packages/pandas/core/array_algos/take.py:131: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da7355b70>
+    indexer = ensure_platform_int(indexer)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[random_forest_classification]
+  /opt/pyvenv/lib/python3.13/site-packages/pandas/core/array_algos/take.py:131: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da7355e40>
+    indexer = ensure_platform_int(indexer)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[random_forest_classification]
+  /opt/pyvenv/lib/python3.13/site-packages/pandas/core/array_algos/take.py:131: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da73556c0>
+    indexer = ensure_platform_int(indexer)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[random_forest_classification]
+  /opt/pyvenv/lib/python3.13/site-packages/pandas/core/array_algos/take.py:131: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da73554e0>
+    indexer = ensure_platform_int(indexer)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[random_forest_classification]
+  /opt/pyvenv/lib/python3.13/site-packages/pandas/core/array_algos/take.py:131: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da7355210>
+    indexer = ensure_platform_int(indexer)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[random_forest_classification]
+  /opt/pyvenv/lib/python3.13/site-packages/pandas/core/array_algos/take.py:131: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da736ef20>
+    indexer = ensure_platform_int(indexer)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[random_forest_classification]
+  /opt/pyvenv/lib/python3.13/site-packages/pandas/core/array_algos/take.py:131: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da736f100>
+    indexer = ensure_platform_int(indexer)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[random_forest_classification]
+  /opt/pyvenv/lib/python3.13/site-packages/pandas/core/array_algos/take.py:131: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da736f010>
+    indexer = ensure_platform_int(indexer)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[random_forest_classification]
+  /opt/pyvenv/lib/python3.13/site-packages/pandas/core/array_algos/take.py:131: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da736f2e0>
+    indexer = ensure_platform_int(indexer)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[random_forest_classification]
+  /opt/pyvenv/lib/python3.13/site-packages/pandas/core/array_algos/take.py:131: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da736f1f0>
+    indexer = ensure_platform_int(indexer)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[random_forest_classification]
+  /opt/pyvenv/lib/python3.13/site-packages/pandas/core/array_algos/take.py:131: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da736fc40>
+    indexer = ensure_platform_int(indexer)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[random_forest_classification]
+  /opt/pyvenv/lib/python3.13/site-packages/pandas/core/array_algos/take.py:131: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da736fe20>
+    indexer = ensure_platform_int(indexer)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[random_forest_classification]
+  /opt/pyvenv/lib/python3.13/site-packages/pandas/core/array_algos/take.py:131: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da736ff10>
+    indexer = ensure_platform_int(indexer)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[elastic_net]
+  /usr/lib/python3.13/inspect.py:2754: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da7355990>
+    def __init__(self, name, kind, *, default=_empty, annotation=_empty):
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[elastic_net]
+  /usr/lib/python3.13/inspect.py:2754: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da7314400>
+    def __init__(self, name, kind, *, default=_empty, annotation=_empty):
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[elastic_net]
+  /usr/lib/python3.13/inspect.py:2754: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da7314310>
+    def __init__(self, name, kind, *, default=_empty, annotation=_empty):
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[elastic_net]
+  /usr/lib/python3.13/inspect.py:2754: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da7314040>
+    def __init__(self, name, kind, *, default=_empty, annotation=_empty):
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[elastic_net]
+  /usr/lib/python3.13/inspect.py:2754: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da7315f30>
+    def __init__(self, name, kind, *, default=_empty, annotation=_empty):
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[elastic_net]
+  /usr/lib/python3.13/inspect.py:2754: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da73575b0>
+    def __init__(self, name, kind, *, default=_empty, annotation=_empty):
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[elastic_net]
+  /usr/lib/python3.13/inspect.py:2754: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da736c7c0>
+    def __init__(self, name, kind, *, default=_empty, annotation=_empty):
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[elastic_net]
+  /usr/lib/python3.13/inspect.py:2754: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da73555d0>
+    def __init__(self, name, kind, *, default=_empty, annotation=_empty):
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[elastic_net]
+  /usr/lib/python3.13/inspect.py:2754: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da73974c0>
+    def __init__(self, name, kind, *, default=_empty, annotation=_empty):
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[elastic_net]
+  /usr/lib/python3.13/inspect.py:2754: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da73975b0>
+    def __init__(self, name, kind, *, default=_empty, annotation=_empty):
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[elastic_net]
+  /usr/lib/python3.13/inspect.py:2754: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da73973d0>
+    def __init__(self, name, kind, *, default=_empty, annotation=_empty):
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[elastic_net]
+  /usr/lib/python3.13/inspect.py:2754: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da7397790>
+    def __init__(self, name, kind, *, default=_empty, annotation=_empty):
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[elastic_net]
+  /usr/lib/python3.13/inspect.py:2754: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da73976a0>
+    def __init__(self, name, kind, *, default=_empty, annotation=_empty):
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[elastic_net]
+  /usr/lib/python3.13/inspect.py:2754: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da7397c40>
+    def __init__(self, name, kind, *, default=_empty, annotation=_empty):
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[elastic_net]
+  /usr/lib/python3.13/inspect.py:2754: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da7397e20>
+    def __init__(self, name, kind, *, default=_empty, annotation=_empty):
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_models[elastic_net]
+  /usr/lib/python3.13/inspect.py:2754: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da7357880>
+    def __init__(self, name, kind, *, default=_empty, annotation=_empty):
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_tuning_and_leakage
+  /opt/pyvenv/lib/python3.13/site-packages/pandas/core/dtypes/inference.py:366: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da588ec50>
+    hash(obj)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_tuning_and_leakage
+  /opt/pyvenv/lib/python3.13/site-packages/pandas/core/dtypes/inference.py:366: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da7357e20>
+    hash(obj)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_tuning_and_leakage
+  /opt/pyvenv/lib/python3.13/site-packages/pandas/core/dtypes/inference.py:366: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da7357f10>
+    hash(obj)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_tuning_and_leakage
+  /opt/pyvenv/lib/python3.13/site-packages/pandas/core/dtypes/inference.py:366: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da73572e0>
+    hash(obj)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_tuning_and_leakage
+  /opt/pyvenv/lib/python3.13/site-packages/pandas/core/dtypes/inference.py:366: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da7357c40>
+    hash(obj)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_tuning_and_leakage
+  /opt/pyvenv/lib/python3.13/site-packages/pandas/core/dtypes/inference.py:366: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da7354400>
+    hash(obj)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_tuning_and_leakage
+  /opt/pyvenv/lib/python3.13/site-packages/pandas/core/dtypes/inference.py:366: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da7357010>
+    hash(obj)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_tuning_and_leakage
+  /opt/pyvenv/lib/python3.13/site-packages/pandas/core/dtypes/inference.py:366: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da73567a0>
+    hash(obj)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_tuning_and_leakage
+  /opt/pyvenv/lib/python3.13/site-packages/pandas/core/dtypes/inference.py:366: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da736ca90>
+    hash(obj)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info./opt/pyvenv/lib/python3.13/site-packages/_pytest/unraisableexception.py:33: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da7316020>
+  gc.collect()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+
+
+tests/test_schema.py::test_schema
+  /usr/lib/python3.13/weakref.py:428: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9da736c040>
+    self.data[ref(key, self._remove)] = value
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.13.5-final-0 ________________
+
+Name                             Stmts   Miss  Cover
+----------------------------------------------------
+services/__init__.py                 0      0   100%
+services/advanced_model.py          80      0   100%
+services/advanced_service.py        95     16    83%
+services/connectors.py              35     35     0%
+services/dataset_service.py         56     56     0%
+services/ingestion.py               34     34     0%
+services/prediction_service.py      74     74     0%
+services/sales_features.py          21      1    95%
+----------------------------------------------------
+TOTAL                              395    216    45%
+12 passed, 59 warnings in 2.95s

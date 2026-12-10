@@ -37,7 +37,7 @@ def logout():
 @bp.get('/me')
 def me(): return jsonify(data=dict(g.user))
 def protect():
-    if request.endpoint in {'health','ready','auth.login','auth.refresh'}: return
+    if request.endpoint in {'health','api_health','ready','auth.login','auth.refresh'}: return
     if not request.endpoint: return
     try:
         scheme,token=request.headers.get('Authorization','').split(' ',1)
@@ -48,3 +48,4 @@ def protect():
     except (ValueError,jwt.InvalidTokenError): abort(401)
     if not g.user or g.user['role'] not in {'admin','analyst','territory_manager','sales_rep'}: abort(403)
     if request.blueprint in {'advanced','datasets'} and g.user['role'] not in {'admin','analyst'}: abort(403)
+

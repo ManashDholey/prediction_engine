@@ -6,19 +6,33 @@ services:
       MYSQL_DATABASE: sales
       MYSQL_USER: sales
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?required}
-    volumes:
-      - mysql_data:/var/lib/mysql
+    volumes: [mysql_data:/var/lib/mysql]
+    healthcheck:
+      test: [CMD, mysqladmin, ping, -h, localhost]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  redis:
+    image: redis:7-alpine
   api:
     build: .
-    environment:
-      DATABASE_URL: ${DATABASE_URL:?required}
-    ports:
-      - '127.0.0.1:5000:5000'
+    env_file: .env
+    ports: ['127.0.0.1:5000:5000']
     depends_on:
-      - mysql
-    volumes:
-      - datasets:/app/datasets
-      - models:/app/trained_models
+      mysql: {condition: service_healthy}
+      redis: {condition: service_started}
+    volumes: [datasets:/app/datasets, models:/app/trained_models]
+  worker:
+    build: .
+    env_file: .env
+    command: celery -A platform_core.tasks.celery worker --loglevel=INFO
+    depends_on: [api, redis]
+    volumes: [datasets:/app/datasets, models:/app/trained_models]
+  scheduler:
+    build: .
+    env_file: .env
+    command: celery -A platform_core.tasks.celery beat --loglevel=INFO
+    depends_on: [worker]
 volumes:
   mysql_data:
   datasets:
