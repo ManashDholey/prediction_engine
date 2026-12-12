@@ -35,6 +35,7 @@ from routes.priorities import (
     scoped_entries,
     settings,
 )
+from services.assistant_queries import QUERIES
 from services.priority_data import (
     cutoff,
     freshness_warning,
@@ -172,6 +173,14 @@ def cross_sell_results(connection, customer_id, day):
     return offers
 
 
+def brief_warnings(connection, customer_id, day):
+    warnings = customer_warnings(connection, [customer_id], day)[customer_id]
+    stale = freshness_warning(connection, day, settings())
+    if stale:
+        warnings.append(stale)
+    return warnings
+
+
 @bp.get("/customers/<int:customer_id>/cross-sell")
 def customer_cross_sell(customer_id):
     day = request_day()
@@ -183,10 +192,7 @@ def customer_cross_sell(customer_id):
             if holdout_for(connection, customer_id, day)
             else cross_sell_results(connection, customer_id, day)
         )
-        warnings = customer_warnings(connection, [customer_id], day)[customer_id]
-        stale = freshness_warning(connection, day, settings())
-        if stale:
-            warnings.append(stale)
+        warnings = brief_warnings(connection, customer_id, day)
         return jsonify(
             data=offers[offset : offset + limit],
             meta={
@@ -294,6 +300,7 @@ def customer_brief(customer_id):
                     for product_id in product_ids
                     if product_id in catalog
                 ],
+                "data_warnings": brief_warnings(connection, customer_id, day),
                 "open_alerts": render(connection, open_rows),
                 "suggestions": suggestion[:limit],
                 "activities": [
@@ -326,6 +333,17 @@ def create_activity(customer_id):
                 created_at=now,
             )
         ).inserted_primary_key[0]
+        connection.execute(
+            insert(audit_logs).values(
+                user_id=g.user["id"],
+                action="customer.activity_created",
+                details={
+                    "activity_id": activity_id,
+                    "customer_id": customer_id,
+                    "kind": kind,
+                },
+            )
+        )
         return jsonify(
             data={
                 "id": activity_id,
@@ -364,7 +382,7 @@ def review_issue(issue_id):
             insert(audit_logs).values(
                 user_id=g.user["id"],
                 action="data_quality.reviewed",
-                details={"issue_id": issue_id, "status": status},
+                details={"issue_id": issue_id, "status": status, "note": note},
             )
         )
     return jsonify(
@@ -661,42 +679,24 @@ def ask_data():
         else utc_now().date()
     )
     prompt = " ".join(question.casefold().strip().removesuffix("?").split())
-    if prompt not in {
-        "revenue this month",
-        "what is my revenue this month",
-        "customers with sales this month",
-    }:
+    query = QUERIES.get(prompt)
+    if query is None:
         return jsonify(
             data={
                 "answered": False,
                 "message": "This question is outside the supported queries.",
-                "supported_questions": [
-                    "Revenue this month",
-                    "Customers with sales this month",
-                ],
+                "supported_questions": sorted(
+                    {
+                        item.purpose
+                        for item in QUERIES.values()
+                        if g.user["role"] in item.roles
+                    }
+                ),
             }
         )
+    allow(*query.roles)
+    if payload.keys() - {"question"} - set(query.parameters):
+        abort(400, description="Unsupported query parameters")
     with db().connect() as connection:
-        population = sales_events(connection, day, scope())
-        month = day.replace(day=1)
-        if prompt == "customers with sales this month":
-            count = sum(
-                any(event.purchase and event.day >= month for event in sale.events)
-                for sale in population
-            )
-            result = {"metric": "customers_with_sales", "value": count}
-        else:
-            totals, _ = monthly_revenue(population)
-            result = {
-                "metric": "net_revenue",
-                "value": f"{totals[month]:.2f}",
-                "currency": settings().currency,
-            }
-        return jsonify(
-            data=dict(
-                result,
-                answered=True,
-                as_of_date=day.isoformat(),
-                from_date=month.isoformat(),
-            )
-        )
+        result = query.execute(connection, scope(), day, settings().currency)
+        return jsonify(data=dict(result, answered=True, as_of_date=day.isoformat()))

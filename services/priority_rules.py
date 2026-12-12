@@ -78,9 +78,8 @@ def declining_spend(sales, day, config):
     start = day - duration + timedelta(days=1)
     lower = earliest > months_before(day, config.history_months)
     comparison_end = day - duration if lower else months_before(day, 12)
-    comparison = total(
-        sales.events, comparison_end - duration + timedelta(days=1), comparison_end
-    )
+    comparison_start = start - duration if lower else months_before(start, 12)
+    comparison = total(sales.events, comparison_start, comparison_end)
     recent = total(sales.events, start, day)
     if comparison <= 0 or comparison < config.minimum_base:
         return None
@@ -96,6 +95,7 @@ def declining_spend(sales, day, config):
             "comparison_revenue": str(comparison),
             "percent_decline": round(float(percent), 2),
             "lower_confidence": lower,
+            "comparison_start": comparison_start.isoformat(),
             "comparison_end": comparison_end.isoformat(),
         },
         [
@@ -111,22 +111,26 @@ class AnnualSales:
     categories: dict
     products: dict
     purchased: set
+    lookback_start: date
+    lookback_end: date
 
 
 def annual_sales(sales, day, config):
     categories = defaultdict(Decimal)
     products = defaultdict(Decimal)
     purchased = set()
-    start = day - timedelta(days=config.annual_days - 1)
+    start = months_before(day, config.peer_lookback_months) + timedelta(days=1)
     for event in sales.events:
         if event.day > day:
             continue
-        if event.purchase:
-            purchased.add(event.category_id)
         if event.day >= start:
+            if event.purchase:
+                purchased.add(event.category_id)
             categories[event.category_id] += event.amount
             products[(event.category_id, event.product_id)] += event.amount
-    return AnnualSales(sum(categories.values(), ZERO), categories, products, purchased)
+    return AnnualSales(
+        sum(categories.values(), ZERO), categories, products, purchased, start, day
+    )
 
 
 def top_products(totals, limit):
@@ -137,23 +141,33 @@ def top_products(totals, limit):
 def cross_sell(sales, annual, population, annual_by_id, category_names, config):
     if annual.revenue <= 0:
         return []
-    band = annual.revenue * config.peer_revenue_band
-    peers = [
-        other
+    candidates = [
+        (abs(annual_by_id[other.id].revenue - annual.revenue), other.id)
         for other in population
-        if other.id != sales.id
-        and abs(annual_by_id[other.id].revenue - annual.revenue) <= band
-        and annual_by_id[other.id].revenue > 0
+        if other.id != sales.id and other.territory_id == sales.territory_id
     ]
-    local = [other for other in peers if other.territory_id == sales.territory_id]
-    widened = len(local) < config.minimum_peers
-    peers = peers if widened else local
-    if not peers:
+    if len(candidates) < config.minimum_peers:
         return []
+    band = config.peer_revenue_band
+    while True:
+        peers = [
+            peer_id
+            for difference, peer_id in candidates
+            if difference <= annual.revenue * band
+        ]
+        if len(peers) >= config.minimum_peers:
+            break
+        if band == 1:
+            peers = [
+                peer_id for _, peer_id in sorted(candidates)[: config.minimum_peers]
+            ]
+            band = None
+            break
+        band = min(Decimal(1), band + config.peer_band_step)
     buyers = defaultdict(list)
     product_totals = defaultdict(lambda: defaultdict(Decimal))
     for peer in peers:
-        peer_sales = annual_by_id[peer.id]
+        peer_sales = annual_by_id[peer]
         for category, amount in peer_sales.categories.items():
             if category not in annual.purchased and amount > 0:
                 buyers[category].append(amount)
@@ -173,7 +187,12 @@ def cross_sell(sales, annual, population, annual_by_id, category_names, config):
                     "category": category_names[category],
                     "peer_count": len(peers),
                     "buyer_count": len(amounts),
-                    "all_territories": widened,
+                    "all_territories": False,
+                    "revenue_band": str(band) if band is not None else None,
+                    "peer_selection": "nearest" if band is None else "revenue_band",
+                    "prevalence": float(adoption),
+                    "lookback_start": annual.lookback_start.isoformat(),
+                    "lookback_end": annual.lookback_end.isoformat(),
                     "product_id": products[0],
                     "estimated_value": str(median(amounts).quantize(CENT)),
                 }

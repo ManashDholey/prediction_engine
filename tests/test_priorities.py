@@ -25,6 +25,7 @@ from platform_core.database import (
     users,
 )
 from routes.priorities import bp
+from routes.reports import bp as reports_bp
 from routes.sales_tools import bp as sales_tools_bp
 from services.priority_config import PriorityConfig
 from services.priority_generation import generate
@@ -101,16 +102,16 @@ def test_decline_seasonal_and_short_history_thresholds():
     assert declining_spend(short, DAY, CONFIG) is None
 
 
-def test_cross_sell_exact_adoption_and_revenue_band_with_territory_fallback():
+def test_cross_sell_exact_adoption_and_revenue_band_with_local_widening():
     subject = CustomerSales(1, 1, [event(-2, 100)])
     peers = []
     for number, spend in enumerate((20, 30, 40, 50, 0, 0, 0, 0, 0, 0), 2):
         sales = [event(-1, 100 - spend)]
         if spend:
             sales.append(event(-2, spend, 2, 2))
-        peers.append(CustomerSales(number, 1 if number < 11 else 2, sales))
-    peers[-1].events = [event(-1, 125)]  # Exactly at the upper edge of the band.
-    excluded = CustomerSales(12, 1, [event(-1, 126, 3, 3)])
+        peers.append(CustomerSales(number, 1, sales))
+    peers[-1].events = [event(-1, 140)]  # Exactly at the second band boundary.
+    excluded = CustomerSales(12, 2, [event(-1, 100, 3, 3)])
     population = [subject, *peers, excluded]
 
     def offers():
@@ -123,7 +124,8 @@ def test_cross_sell_exact_adoption_and_revenue_band_with_territory_fallback():
     assert offer["peer_count"] == 10
     assert offer["buyer_count"] == 4
     assert offer["estimated_value"] == "35.00"
-    assert offer["all_territories"] is True
+    assert offer["all_territories"] is False
+    assert offer["revenue_band"] == "0.40"
     assert offer["product_id"] == 2
     peers[0].events = [event(-1, 100)]
     assert offers() == []
@@ -206,6 +208,7 @@ def api(tmp_path, monkeypatch):
     app.config["PRIORITY_SETTINGS"] = CONFIG
     app.register_blueprint(bp)
     app.register_blueprint(sales_tools_bp)
+    app.register_blueprint(reports_bp)
 
     @app.before_request
     def identify_fixture_user():
@@ -597,14 +600,24 @@ def test_cross_sell_and_brief_match_and_hide_other_customers(api):
         connection.execute(
             insert(products).values(id=2, sku="S2", name="Accessory", category_id=2)
         )
-        add_order(connection, 2, NOW - timedelta(days=1), 50, product=2)
+        for peer in range(3, 13):
+            connection.execute(
+                insert(customers).values(
+                    id=peer,
+                    name=f"Peer {peer}",
+                    territory_id=1,
+                    sales_rep_id=2,
+                )
+            )
+            add_order(connection, peer, NOW - timedelta(days=2), 350)
+            add_order(connection, peer, NOW - timedelta(days=1), 50, product=2)
     generate(database, DAY, CONFIG)
     url = "/api/v1/customers/1"
     rep = headers()
     admin = headers(4, "admin")
     [offer] = client.get(url + "/cross-sell", headers=rep).json["data"]
     assert offer["estimated_value"] == "50.00"
-    assert offer["peer_count"] == 1
+    assert offer["peer_count"] == 10
     assert client.get(url + "/cross-sell", headers=admin).json["data"] == [offer]
     assert client.get("/api/v1/customers/2/cross-sell", headers=rep).status_code == 404
     assert client.get("/api/v1/customers/2/brief", headers=rep).status_code == 404
@@ -809,3 +822,121 @@ def test_assistant_is_opt_in_and_only_answers_scoped_templates(api):
         ]
         assert data["answered"] is False
         assert "value" not in data
+
+
+def test_shift_both_calendar_boundaries_across_leap_day():
+    day = date(2024, 3, 15)
+    events = [
+        RevenueEvent(date(2021, 1, 1), 1, 1, Decimal(100)),
+        RevenueEvent(date(2022, 12, 16), 1, 1, Decimal(1000)),
+        RevenueEvent(date(2022, 12, 17), 1, 1, Decimal(100)),
+        RevenueEvent(day, 1, 1, Decimal(75)),
+    ]
+    assert declining_spend(CustomerSales(1, 1, events), day, CONFIG) is None
+
+
+@pytest.mark.parametrize("role, user_id", [("sales_rep", 1), ("territory_manager", 3)])
+def test_saved_report_rechecks_customer_scope(api, role, user_id):
+    client, database = api
+    caller = headers(user_id, role)
+    report = client.post("/api/v1/reports", headers=caller)
+    url = f"/api/v1/reports/{report.json['data']['id']}"
+    assert client.get(url + "/download", headers=caller).status_code == 200
+    with database.begin() as connection:
+        connection.execute(
+            update(customers)
+            .where(customers.c.id == 1)
+            .values(sales_rep_id=2, territory_id=2)
+        )
+    for path in (url, url + "/download"):
+        assert client.get(path, headers=caller).status_code == 404
+        assert client.get(path, headers=headers(2)).status_code == 404
+
+
+def test_brief_warns_without_priority(api):
+    client, _ = api
+    data = client.get("/api/v1/customers/1/brief", headers=headers()).json["data"]
+    assert data["open_alerts"] == []
+    assert "future_orders" in {item["type"] for item in data["data_warnings"]}
+
+
+def test_recent_history_forecast():
+    history = CustomerSales(
+        1,
+        1,
+        [
+            RevenueEvent(date(2024, 1, 15), 1, 1, Decimal(100)),
+            RevenueEvent(date(2024, 2, 15), 1, 1, Decimal(140)),
+            RevenueEvent(date(2024, 3, 15), 1, 1, Decimal(9999)),
+        ],
+    )
+    march = date(2024, 3, 1)
+    result = seasonal_forecast([history], march, march, Decimal(155), CONFIG)
+    assert result["method"] == "trailing_mean"
+    assert result["forecast"] == "120.00"
+    assert result["gap_to_target"] == "-35.00"
+    assert result["backtest_mae"] == "40.00"
+    assert result["backtest_wape"] == pytest.approx(40 / 140)
+
+
+def test_same_territory_nearest_peer_fallback_and_category_lookback():
+    subject = CustomerSales(1, 1, [event(-1, 100), event(-400, 50, 2, 2)])
+    peers = [
+        CustomerSales(ident, 1, [event(-2, 300), event(-1, 40, 2, 2)])
+        for ident in range(2, 12)
+    ]
+    outside = CustomerSales(12, 2, [event(-1, 100)])
+
+    def offers(population):
+        annual = {item.id: annual_sales(item, DAY, CONFIG) for item in population}
+        return cross_sell(
+            subject, annual[1], population, annual, {2: "Accessories"}, CONFIG
+        )
+
+    assert offers([subject, *peers[:-1], outside]) == []
+    [offer] = offers([outside, subject, *peers])
+    assert offer["peer_selection"] == "nearest"
+    assert offer["estimated_value"] == "40.00"
+    assert offer["prevalence"] == 1
+    assert offer["lookback_start"] == "2025-01-01"
+    assert offer["lookback_end"] == "2025-12-31"
+
+
+def test_registry_is_scoped_and_monthly_refunds_are_subtracted(api):
+    client, database = api
+    client.application.config["PRIORITY_SETTINGS"] = PriorityConfig(
+        assistant_enabled=True
+    )
+    with database.begin() as connection:
+        order_id = add_order(connection, 1, NOW, 100)
+        add_order(connection, 2, NOW, 400)
+        connection.execute(
+            insert(sales_returns).values(
+                external_id="test-registry-refund",
+                order_id=order_id,
+                product_id=1,
+                returned_at=NOW,
+                quantity=1,
+                refund_amount=25,
+            )
+        )
+    url = "/api/v1/assistant/ask"
+    caller = headers(3, "territory_manager")
+    assert (
+        client.post(url, headers=caller, json={"question": "Revenue this month"}).json[
+            "data"
+        ]["value"]
+        == "75.00"
+    )
+    assert (
+        client.post(
+            url, headers=caller, json={"question": "Customers with sales this month"}
+        ).json["data"]["value"]
+        == 1
+    )
+    assert (
+        client.post(
+            url, headers=caller, json={"question": "Revenue this month", "rep_id": 2}
+        ).status_code
+        == 400
+    )

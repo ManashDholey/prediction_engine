@@ -4,7 +4,8 @@ import os
 import time
 from abc import ABC, abstractmethod
 from urllib.error import URLError
-from urllib.request import urlopen
+from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, build_opener
 
 import openpyxl
 from sqlalchemy import create_engine, text
@@ -77,15 +78,25 @@ class MySQLConnector(Connector):
             with engine.connect() as c:
                 for frame in pd.read_sql(text('SELECT external_id, customer_id, ordered_at, product_id, quantity, unit_price FROM sales_export'),c,chunksize=500): yield frame.to_dict('records')
         finally: engine.dispose()
+
+
+class HTTPSRedirectHandler(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if urlsplit(newurl).scheme != "https":
+            raise ValueError("HTTPS required for REST redirects")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 class RESTConnector(Connector):
     MAX_RESPONSE_BYTES = 8 * 1024 * 1024
 
     def batches(self):
         url=os.environ['SOURCE_REST_URL']
         if not url.startswith('https://'): raise ValueError('HTTPS required')
+        opener = build_opener(HTTPSRedirectHandler())
         for attempt in range(3):
             try:
-                with urlopen(url,timeout=10) as response:
+                with opener.open(url, timeout=10) as response:
                     body = response.read(self.MAX_RESPONSE_BYTES + 1)
                 if len(body) > self.MAX_RESPONSE_BYTES:
                     raise ValueError('REST response exceeds 8 MiB')

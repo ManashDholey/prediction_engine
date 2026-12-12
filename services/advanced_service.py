@@ -2,6 +2,7 @@
 import datetime
 import math
 import uuid
+from importlib.metadata import version
 
 import numpy as np
 import pandas as pd
@@ -20,6 +21,7 @@ from platform_core.database import (
     engine as database_engine,
 )
 from services.advanced_model import Model
+from services.model_artifacts import verified_bytes
 from services.model_parameters import validate_model_parameters
 
 
@@ -31,7 +33,7 @@ def clean(x):
     return x
 
 def uid(): return str(uuid.uuid4())
-def now(): return datetime.datetime.now(datetime.timezone.utc).isoformat()
+def now(): return datetime.datetime.now(datetime.UTC).isoformat()
 
 class AdvancedService:
     def __init__(self, root=None, database=None):
@@ -123,7 +125,11 @@ class AdvancedService:
             ).scalar_one()
             meta['version'] = (latest or 0) + 1
             meta['artifact'] = meta['model_id'] + '.joblib'
-            model.save(self.root / meta['artifact'])
+            meta['artifact_versions'] = {
+                package: version(package)
+                for package in ('joblib', 'numpy', 'pandas', 'scikit-learn', 'statsmodels')
+            }
+            meta['artifact_sha256'] = model.save(self.root / meta['artifact'])
             c.execute(insert(advanced_models).values(
                 id=meta['model_id'],
                 name=meta['name'],
@@ -157,6 +163,7 @@ class AdvancedService:
 
     def activate(self,id):
         m=self.get(id)
+        verified_bytes(self.root / (str(uuid.UUID(id)) + '.joblib'), m.get('artifact_sha256'))
         with self.database.begin() as c:
             c.execute(
                 update(advanced_models)
@@ -172,7 +179,7 @@ class AdvancedService:
 
     def predict(self,id,data):
         m=self.get(id)
-        model=Model.load(self.root/(str(uuid.UUID(id))+'.joblib'))
+        model = Model.load(self.root / (str(uuid.UUID(id)) + '.joblib'), m.get('artifact_sha256'))
         X=pd.DataFrame(data)[m['features']]
         result=clean({
             'run_id':uid(),

@@ -26,6 +26,8 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from statsmodels.stats.outliers_influence import variance_inflation_factor
 from statsmodels.stats.stattools import durbin_watson, jarque_bera
 
+from services.model_artifacts import save_artifact, verified_bytes
+
 
 class Model(BaseEstimator):
     def __init__(self, kind, parameters=None):
@@ -104,6 +106,8 @@ class Model(BaseEstimator):
         vif={name:float(variance_inflation_factor(design,i+1)) for i,name in enumerate(self.names)} if z.shape[1]<=50 else None
         return {'vif':vif,'condition_number':float(np.linalg.cond(design)), 'residual_mean':float(r.mean()),'durbin_watson':float(durbin_watson(r)), 'jarque_bera_p':float(jarque_bera(r)[1]) if not self.classification else None,'class_counts':pd.Series(y).value_counts().to_dict() if self.classification else None}
 
-    def save(self,path): joblib.dump(self,path)
+    def save(self, path):
+        return save_artifact(path, self)
     @staticmethod
-    def load(path): return joblib.load(path)
+    def load(path, digest):
+        return joblib.load(verified_bytes(path, digest))

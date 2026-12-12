@@ -1,5 +1,5 @@
 from collections import defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from itertools import pairwise
 from statistics import median
 
@@ -76,7 +76,7 @@ def winbacks():
             grouped[r['customer_id']].append(r)
     result=[]
     for cid,records in grouped.items():
-        as_of = datetime.now(timezone.utc).replace(tzinfo=None)
+        as_of = datetime.now(UTC).replace(tzinfo=None)
         p=profile(records,as_of); interval=p['median_interval_days']
         if interval and p['recency_days']>max(30,2*interval):
             result.append({'customer_id': cid,'kind': 'win_back','estimated_value': p['monetary']/p['frequency'],'score': min(100,p['recency_days']/interval*20),'reasons': ['Purchase interval exceeds twice historical median']})

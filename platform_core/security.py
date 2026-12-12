@@ -1,6 +1,6 @@
 import hashlib
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import jwt
 from argon2 import PasswordHasher
@@ -48,7 +48,7 @@ def identity(c,uid):
         .where(users.c.id==uid, ~disabled),
     ).mappings().first()
 def issue(c,uid):
-    now=datetime.now(timezone.utc); token=secrets.token_urlsafe(48)
+    now=datetime.now(UTC); token=secrets.token_urlsafe(48)
     c.execute(insert(refresh_tokens).values(user_id=uid,token_hash=digest(token),expires_at=(now+timedelta(days=7)).replace(tzinfo=None)))
     return {'access_token': jwt.encode({'sub':str(uid),'exp':now+timedelta(minutes=15),'iat':now,'type':'access'},current_app.config['JWT_SECRET'],algorithm='HS256'),'refresh_token': token}
 @bp.post('/login')
@@ -89,7 +89,7 @@ def refresh():
         abort(400, description='refresh_token is required')
     with db().begin() as c:
         r=c.execute(select(refresh_tokens).where(refresh_tokens.c.token_hash==digest(token)).with_for_update()).mappings().first()
-        now=datetime.now(timezone.utc).replace(tzinfo=None)
+        now=datetime.now(UTC).replace(tzinfo=None)
         disabled = r is not None and c.execute(
             select(disabled_users.c.user_id).where(
                 disabled_users.c.user_id == r['user_id'],
@@ -110,7 +110,7 @@ def logout():
     if not isinstance(token, str):
         abort(400, description='refresh_token is required')
     with db().begin() as c:
-        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        now = datetime.now(UTC).replace(tzinfo=None)
         c.execute(
             delete(revoked_access_tokens).where(
                 revoked_access_tokens.c.expires_at <= now,
@@ -120,7 +120,7 @@ def logout():
             token_hash=digest(g.access_token),
             expires_at=g.access_token_expires_at,
         ))
-        c.execute(update(refresh_tokens).where(refresh_tokens.c.user_id==g.user['id'],refresh_tokens.c.token_hash==digest(token)).values(revoked_at=datetime.now(timezone.utc).replace(tzinfo=None)))
+        c.execute(update(refresh_tokens).where(refresh_tokens.c.user_id==g.user['id'],refresh_tokens.c.token_hash==digest(token)).values(revoked_at=datetime.now(UTC).replace(tzinfo=None)))
         c.execute(insert(audit_logs).values(
             user_id=g.user['id'],
             action='auth.logout',
@@ -136,11 +136,11 @@ def protect():
         if scheme.lower()!='bearer': abort(401)
         claims=jwt.decode(token,current_app.config['JWT_SECRET'],algorithms=['HS256'],options={'require':['exp','sub','iat']})
         if claims.get('type')!='access': abort(401)
-        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        now = datetime.now(UTC).replace(tzinfo=None)
         g.access_token = token
         g.access_token_expires_at = datetime.fromtimestamp(
             claims['exp'],
-            timezone.utc,
+            UTC,
         ).replace(tzinfo=None)
         with db().connect() as c:
             revoked = c.execute(

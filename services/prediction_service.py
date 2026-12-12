@@ -1,6 +1,5 @@
 import uuid
 
-import joblib
 import numpy as np
 import pandas as pd
 import statsmodels.api as sm
@@ -8,6 +7,7 @@ from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
 from sklearn.linear_model import ElasticNet, Lasso
 
 from config import Config
+from services.model_artifacts import load_standalone, save_standalone
 from services.model_parameters import validate_model_parameters
 from utils.data_preprocessor import DataPreprocessor
 from utils.model_evaluator import ModelEvaluator
@@ -86,7 +86,7 @@ class PredictionService:
         metrics = ModelEvaluator.evaluate(y_test, predictions, classification)
         model_id = str(uuid.uuid4())
         artifact = {'model': model, 'model_type': model_type, 'preprocessor': preprocessor, 'features': features, 'target': target, 'parameters': parameters, 'classification': classification, 'metrics': metrics}
-        joblib.dump(artifact, Config.MODEL_DIR / f'{model_id}.joblib')
+        save_standalone(Config.MODEL_DIR / f'{model_id}.joblib', artifact)
         return {'model_id': model_id, 'model_type': model_type, 'target': target, 'features': features, 'metrics': metrics, 'status': 'trained'}
 
     def predict(self, model_id, data):
@@ -94,7 +94,7 @@ class PredictionService:
         path = Config.MODEL_DIR / f'{model_id}.joblib'
         if not path.exists():
             raise FileNotFoundError('Model not found')
-        artifact = joblib.load(path)
+        artifact = load_standalone(path)
         model, model_type, features = artifact['model'], artifact['model_type'], artifact['features']
         df = pd.DataFrame(data)
         if not set(features).issubset(df.columns):

@@ -6,7 +6,7 @@ from sqlalchemy import insert, select
 
 from platform_core.database import customers, reports
 from platform_core.security import db
-from routes.business import revenue, rows, sales
+from routes.business import revenue, rows, sales, scope
 
 bp=Blueprint('reports',__name__,url_prefix='/api/v1/reports')
 @bp.post('')
@@ -20,7 +20,13 @@ def create():
 def get(id):
     with db().connect() as c:
         r=c.execute(select(reports).where(reports.c.id==id,reports.c.user_id==g.user['id'])).mappings().first()
-    if not r: abort(404)
+        if not r:
+            abort(404)
+        # A stored export is indivisible. Reject stale snapshots after reassignment.
+        customer_ids = {row["id"] for row in r["parameters"]["rows"]}
+        authorized = set(c.scalars(select(customers.c.id).where(scope())))
+        if not customer_ids.issubset(authorized):
+            abort(404)
     return r
 @bp.get('/<int:id>')
 def detail(id):

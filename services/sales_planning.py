@@ -26,41 +26,83 @@ def forward_month(month):
 
 def seasonal_forecast(population, month, as_of, target, config):
     totals, first_month = monthly_revenue(population)
-    # Only completed months prior to both the forecast and the evaluation date are eligible.
-    training_end = min(month, as_of.replace(day=1))
+    cutoff = min(month, as_of.replace(day=1))
     prior = months_before(month, 12)
+    seasonal = first_month is not None and first_month <= prior < cutoff
+    method = "seasonal_naive" if seasonal else "trailing_mean"
+    horizon = (month.year - cutoff.year) * 12 + month.month - cutoff.month
+
+    def estimate(origin):
+        if first_month is None or origin <= first_month:
+            return None
+        if seasonal:
+            source = months_before(origin, 12 - horizon)
+            if source < first_month:
+                return None
+            return max(ZERO, totals[source])
+        recent = [
+            totals[period]
+            for lag in range(1, config.forecast_fallback_months + 1)
+            if (period := months_before(origin, lag)) >= first_month
+        ]
+        return max(ZERO, mean(recent))
+
     result = {
-        "method": "seasonal_naive",
+        "method": method,
         "target": f"{target:.2f}",
         "forecast": None,
         "range": None,
         "gap_to_target": None,
         "backtest_mae": None,
+        "baseline_mae": None,
+        "selected_model_mae": None,
+        "backtest_wape": None,
         "backtest_months": 0,
+        "intended_coverage": float(config.forecast_range_coverage),
     }
-    if first_month is None or not first_month <= prior < training_end:
-        return dict(result, reason="insufficient_seasonal_history")
+    prediction = estimate(cutoff)
+    if prediction is None:
+        return dict(result, reason="no_completed_history")
     errors = []
+    magnitude = ZERO
     for lag in range(config.forecast_backtest_months, 0, -1):
-        test_month = months_before(training_end, lag)
-        source = months_before(test_month, 12)
-        if source >= first_month:
-            errors.append(abs(totals[test_month] - totals[source]))
-    prediction = max(ZERO, totals[prior])
-    error = mean(errors) if errors else None
-    return dict(
-        result,
+        test_month = months_before(cutoff, lag)
+        available = (
+            (test_month.year - first_month.year) * 12
+            + test_month.month
+            - first_month.month
+        )
+        if available <= horizon:
+            continue
+        predicted = estimate(months_before(test_month, horizon))
+        if predicted is not None:
+            actual = totals[test_month]
+            errors.append(abs(actual - predicted))
+            magnitude += abs(actual)
+    result.update(
         forecast=f"{prediction:.2f}",
         gap_to_target=f"{prediction - target:.2f}",
-        range={
-            "low": f"{max(ZERO, prediction - error):.2f}",
-            "high": f"{prediction + error:.2f}",
-        }
-        if error is not None
-        else None,
-        backtest_mae=f"{error:.2f}" if error is not None else None,
         backtest_months=len(errors),
     )
+    if errors:
+        rank = int(
+            (config.forecast_range_coverage * len(errors)).to_integral_value(
+                rounding="ROUND_CEILING"
+            )
+        )
+        width = sorted(errors)[rank - 1]
+        mae = f"{mean(errors):.2f}"
+        result.update(
+            backtest_mae=mae,
+            baseline_mae=mae,
+            selected_model_mae=mae,
+            backtest_wape=float(sum(errors) / magnitude) if magnitude else None,
+            range={
+                "low": f"{max(ZERO, prediction - width):.2f}",
+                "high": f"{prediction + width:.2f}",
+            },
+        )
+    return result
 
 
 def distance_km(origin, destination):
