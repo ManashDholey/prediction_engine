@@ -569,13 +569,346 @@ paths:
       responses:
         '200': {description: Persisted prediction result.}
         '404': {description: Prediction not found.}
+  /api/v1/my/priorities:
+    get:
+      operationId: myPriorities
+      description: Current UTC day's priorities for the authenticated sales rep.
+      parameters:
+        - $ref: '#/components/parameters/PriorityLimit'
+        - $ref: '#/components/parameters/offset'
+        - $ref: '#/components/parameters/PriorityType'
+      responses:
+        '200': {$ref: '#/components/responses/PriorityList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {description: Sales rep role required.}
+  /api/v1/team/priorities:
+    get:
+      operationId: teamPriorities
+      description: Current UTC day's priorities in the territory manager's assigned territories.
+      parameters:
+        - $ref: '#/components/parameters/PriorityLimit'
+        - $ref: '#/components/parameters/offset'
+        - $ref: '#/components/parameters/PriorityType'
+      responses:
+        '200': {$ref: '#/components/responses/PriorityList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {description: Territory manager role required.}
+  /api/v1/alerts/reorder-due:
+    get:
+      operationId: reorderAlerts
+      description: Scoped reorder-due snapshots and the figures behind the alert.
+      parameters:
+        - $ref: '#/components/parameters/PriorityLimit'
+        - $ref: '#/components/parameters/offset'
+        - $ref: '#/components/parameters/AlertAsOfDate'
+      responses:
+        '200': {$ref: '#/components/responses/PriorityList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {description: Bearer authentication required.}
+  /api/v1/alerts/declining-spend:
+    get:
+      operationId: decliningSpendAlerts
+      description: Scoped declining-spend snapshots and the figures behind the alert.
+      parameters:
+        - $ref: '#/components/parameters/PriorityLimit'
+        - $ref: '#/components/parameters/offset'
+        - $ref: '#/components/parameters/AlertAsOfDate'
+      responses:
+        '200': {$ref: '#/components/responses/PriorityList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {description: Bearer authentication required.}
+  /api/v1/priorities/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer}
+    get:
+      operationId: priorityDetail
+      responses:
+        '200': {description: Priority with calculated figures, order history and status history.}
+        '404': {description: Priority unavailable to the caller.}
+    patch:
+      operationId: updatePriorityStatus
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [status, reason]
+              properties:
+                status:
+                  $ref: '#/components/schemas/PriorityStatus'
+                reason: {type: string, minLength: 1, maxLength: 255}
+                notes: {type: [string, 'null'], maxLength: 2000}
+                snooze_until: {type: string, format: date, description: First day the customer may reappear. Required for snoozed status.}
+      responses:
+        '200': {description: Updated priority.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {description: Sales rep or territory manager role required.}
+        '404': {description: Priority unavailable to the caller.}
+  /api/v1/reports/priority-outcomes:
+    get:
+      operationId: priorityOutcomes
+      responses:
+        '200': {description: Scoped contact rate, win rate, influenced orders and revenue, and comparison group results when applicable.}
+  /api/v1/data-quality/issues:
+    get:
+      operationId: priorityDataQualityIssues
+      parameters:
+        - $ref: '#/components/parameters/AlertAsOfDate'
+        - $ref: '#/components/parameters/PriorityLimit'
+        - $ref: '#/components/parameters/offset'
+      responses:
+        '200': {description: Counts of data quality issues and any sales freshness warning.}
+        '403': {description: Admin or analyst role required.}
+  /api/v1/admin/priorities/generate:
+    post:
+      operationId: generatePriorities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                as_of_date: {type: string, format: date, description: Defaults to the current UTC date.}
+      responses:
+        '201': {description: Completed generation run with its ID and row counts.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {description: Admin role required.}
+  /api/v1/customers/{id}/cross-sell:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      operationId: customerCrossSell
+      description: Scoped offers with peer counts, category, recommended product and median estimated value.
+      parameters:
+        - $ref: '#/components/parameters/AlertAsOfDate'
+        - $ref: '#/components/parameters/PriorityLimit'
+        - $ref: '#/components/parameters/offset'
+      responses:
+        '200': {description: Ranked cross-sell suggestions and data quality warnings.}
+        '404': {description: Customer unavailable to the caller.}
+  /api/v1/customers/{id}/brief:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      operationId: customerBrief
+      parameters:
+        - $ref: '#/components/parameters/AlertAsOfDate'
+        - $ref: '#/components/parameters/PriorityLimit'
+        - $ref: '#/components/parameters/offset'
+      responses:
+        '200': {description: Profile, monthly net revenue, orders, products, open alerts, offers and recent activities.}
+        '404': {description: Customer unavailable to the caller.}
+  /api/v1/customers/{id}/activities:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      operationId: recordCustomerActivity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [kind]
+              properties:
+                kind: {type: string, enum: [contact, contacted, call, email, meeting, note]}
+                notes: {type: [string, 'null'], maxLength: 2000}
+      responses:
+        '201': {description: Customer activity recorded.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {description: Write access required.}
+        '404': {description: Customer unavailable to the caller.}
+  /api/v1/data-quality/issues/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    patch:
+      operationId: reviewDataQualityIssue
+      description: Admin or analyst records a review for the identified issue category.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [status]
+              properties:
+                status: {type: string, enum: [open, reviewed, resolved]}
+                note: {type: [string, 'null'], maxLength: 2000}
+      responses:
+        '200': {description: Review status recorded.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {description: Admin or analyst role required.}
+        '404': {description: Unknown issue category.}
+  /api/v1/targets:
+    post:
+      operationId: saveSalesTarget
+      description: Create or update a monthly target. Admins can set rep or territory targets. Managers can set targets for their assigned territories.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [scope, subject_id, month, amount]
+              properties:
+                scope: {type: string, enum: [rep, territory]}
+                subject_id: {type: integer, minimum: 1}
+                month: {type: string, example: '2027-01'}
+                amount: {type: [string, number], example: '35000.00'}
+      responses:
+        '200': {description: Monthly target saved.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {description: Role cannot set this kind of target.}
+        '404': {description: Target subject unavailable to the caller.}
+  /api/v1/forecasts:
+    get:
+      operationId: salesForecasts
+      parameters:
+        - $ref: '#/components/parameters/AlertAsOfDate'
+        - name: month
+          in: query
+          description: Target month in YYYY-MM format. Defaults to the month after the as-of month.
+          schema: {type: string}
+        - $ref: '#/components/parameters/PriorityLimit'
+        - $ref: '#/components/parameters/offset'
+      responses:
+        '200': {description: Scoped targets, seasonal forecasts, historical mean absolute error, ranges and gaps.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+  /api/v1/customers/{id}/visit-location:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    patch:
+      operationId: saveCustomerVisitLocation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [latitude, longitude, duration_minutes]
+              properties:
+                latitude: {type: number, minimum: -90, maximum: 90}
+                longitude: {type: number, minimum: -180, maximum: 180}
+                duration_minutes: {type: integer, minimum: 1}
+      responses:
+        '200': {description: Customer visit location saved.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {description: Write access required.}
+        '404': {description: Customer unavailable to the caller.}
+  /api/v1/visit-plans:
+    post:
+      operationId: createVisitPlan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [latitude, longitude, work_minutes]
+              properties:
+                latitude: {type: number, minimum: -90, maximum: 90}
+                longitude: {type: number, minimum: -180, maximum: 180}
+                work_minutes: {type: integer, minimum: 1}
+                as_of_date: {type: string, format: date}
+      responses:
+        '201': {description: Stored visit plan, estimated distances and excluded customers.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {description: Sales rep role required.}
+  /api/v1/visit-plans/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      operationId: getVisitPlan
+      responses:
+        '200': {description: Stored visit plan.}
+        '404': {description: Visit plan unavailable to the caller.}
+  /api/v1/assistant/ask:
+    post:
+      operationId: askSalesData
+      description: Optional exact-template queries with authenticated customer scope.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [question]
+              properties:
+                question: {type: string, minLength: 1, maxLength: 300}
+                as_of_date: {type: string, format: date}
+      responses:
+        '200': {description: Scoped query result or a list of supported questions.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {description: Assistant is disabled.}
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
+  schemas:
+    PriorityStatus:
+      type: string
+      enum: [new, contacted, won, lost, not_relevant, snoozed]
+    Priority:
+      type: object
+      required: [id, as_of_date, customer_id, customer_name, types, priority_score, value_at_risk, expansion_value, currency, confidence, reasons, suggested_products, status, data_warnings]
+      properties:
+        id: {type: integer}
+        as_of_date: {type: string, format: date}
+        customer_id: {type: integer}
+        customer_name: {type: string}
+        types:
+          type: array
+          items: {type: string, enum: [reorder_due, declining_spend, cross_sell]}
+        priority_score: {type: string}
+        value_at_risk: {type: string}
+        expansion_value: {type: string}
+        currency: {type: string}
+        confidence: {type: string, enum: [standard, lower]}
+        reasons:
+          type: array
+          items: {type: string}
+        figures: {type: object}
+        suggested_products:
+          type: array
+          items:
+            type: object
+            properties:
+              id: {type: integer}
+              name: {type: string}
+              sku: {type: string}
+        status: {$ref: '#/components/schemas/PriorityStatus'}
+        data_warnings:
+          type: array
+          items: {type: object}
   parameters:
+    AlertAsOfDate:
+      name: as_of_date
+      in: query
+      description: Generated snapshot date. Defaults to the current UTC date.
+      schema: {type: string, format: date}
+    PriorityLimit:
+      name: limit
+      in: query
+      description: Deployment-configured range and default. Normally 1–100, default 10.
+      schema: {type: integer, minimum: 1, default: 10}
+    PriorityType:
+      name: type
+      in: query
+      schema: {type: string, enum: [reorder_due, declining_spend, cross_sell]}
     id:
       name: id
       in: path
@@ -595,6 +928,25 @@ components:
       in: query
       schema: {type: integer, minimum: 0}
   responses:
+    PriorityList:
+      description: Ranked priority list and current data warnings.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                type: array
+                items: {$ref: '#/components/schemas/Priority'}
+              meta:
+                type: object
+                properties:
+                  as_of_date: {type: string, format: date}
+                  limit: {type: integer, minimum: 1}
+                  offset: {type: integer, minimum: 0}
+                  data_warnings:
+                    type: array
+                    items: {type: object}
     BadRequest:
       description: Invalid request.
       content:

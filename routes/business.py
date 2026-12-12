@@ -6,6 +6,8 @@ from platform_core.database import (
     order_items,
     orders,
     products,
+    sale_amount,
+    sale_lines,
     sales_returns,
     territories,
     user_territories,
@@ -91,7 +93,7 @@ def territory_list():
     if g.user['role']=='territory_manager': q=q.where(territories.c.id.in_(select(user_territories.c.territory_id).where(user_territories.c.user_id==g.user['id'])))
     elif g.user['role']=='sales_rep': q=q.where(territories.c.id.in_(select(customers.c.territory_id).where(scope())))
     return jsonify(data=rows(q.order_by(territories.c.id),True))
-join=customers.join(orders).join(order_items)
+join=sale_lines
 refunds = (
     select(func.coalesce(func.sum(sales_returns.c.refund_amount), 0))
     .where(
@@ -102,7 +104,7 @@ refunds = (
     .scalar_subquery()
 )
 revenue=func.coalesce(
-    func.sum(order_items.c.quantity * order_items.c.unit_price - refunds),
+    func.sum(sale_amount - refunds),
     0,
 )
 def sales(*cols): return select(*cols).select_from(join).where(scope())

@@ -40,6 +40,56 @@ The built-in external adapters use deployment-configured `SOURCE_MYSQL_URL` and 
 
 The [ER diagram](docs/ER.md) documents the relational tables. MySQL procedures are installed by Alembic migrations and invoked by dashboard and analytics routes. Money values use fixed-precision decimal columns.
 
+## Today's Priority List
+
+Upgrade the database with `alembic upgrade head`. Run `python -m scripts.generate_priorities` once daily after sales ingestion, from the project directory with the deployment environment loaded. A Compose deployment can schedule `docker compose run --rm api python -m scripts.generate_priorities` in cron. Both commands default to the current UTC date. Pass `--as-of-date YYYY-MM-DD` to generate a historical list. Keep database and source timestamps in UTC. A rerun retains existing snapshots and outcomes for that date and can add newly eligible customers. Each attempt is recorded in `priority_runs`.
+
+To exercise the sales rep workflow on an empty development database, set `SEED_REP_PASSWORD` to a local password of at least 12 characters before running `python -m scripts.seed_data`. For Compose, pass the local variable with `docker compose run --rm -e SEED_REP_PASSWORD api python -m scripts.seed_data`. Then sign in as `rep0@example.invalid` or another seeded rep. The seed defaults to disabled rep logins and supports `--as-of-date` for repeatable fixtures. It includes regular, lapsed, seasonal, declining, and new customers across multiple product categories.
+
+| Method and path under `/api/v1` | Access and behavior |
+| --- | --- |
+| `GET /my/priorities` | Sales reps see their assigned customers for the current UTC date. |
+| `GET /team/priorities` | Territory managers see customers in their assigned territories. |
+| `GET /alerts/reorder-due` | Scoped reorder alerts with usual order gaps, recency, and revenue at risk. |
+| `GET /alerts/declining-spend` | Scoped spend alerts with recent and comparison revenue and confidence. |
+| `GET /priorities/{id}` | Scoped detail with figures, order history through the snapshot date, suggested products, and status history. |
+| `PATCH /priorities/{id}` | Scoped reps and managers record `status`, `reason`, optional `notes`, and `snooze_until` when snoozing. |
+| `GET /reports/priority-outcomes` | Role-scoped contact rate, win rate, and influenced revenue. |
+| `GET /data-quality/issues` | Admin and analyst counts for duplicate names, invalid lines, missing lines, rejected inputs, future orders, and data freshness. |
+| `POST /admin/priorities/generate` | Admin starts a run synchronously, optionally with `{"as_of_date":"YYYY-MM-DD"}`. |
+
+List parameters are `limit` (10 by default, up to 100), `offset` (defaults to zero), and, for the combined priority lists, `type` (`reorder_due`, `declining_spend`, or `cross_sell`). The alert routes also accept `as_of_date=YYYY-MM-DD` and read generated snapshots for that date, defaulting to the current UTC date. Alerts remain available after contact or snooze so reps can review the underlying figures. Holdouts remain hidden from reps and managers. List metadata carries sales freshness warnings even when the list is empty. The snooze date is the first day the customer can reappear. Contacted and recently dismissed customers are suppressed across daily lists. Money and priority scores are decimal strings.
+
+Rule settings are deployment environment variables prefixed with `PRIORITY_`. For example, `PRIORITY_MINIMUM_BASE=100` is the decline comparison floor, `PRIORITY_PEER_REVENUE_BAND=0.25` sets the annual revenue band, and `PRIORITY_STALE_DAYS=7` sets the freshness threshold. See [PriorityConfig](services/priority_config.py) for every setting and default. Amounts use one configured reporting currency. Refunds affect rule revenue on their posting date. The list uses the larger of overlapping retention risk estimates, ranks on the highest weighted retention or cross-sell value, and displays expansion separately. Retention offers use the top two products by net revenue and fall back to a window anchored at the last purchase for lapsed customers.
+
+Contact rate divides contacted entries by surfaced entries. Win rate divides contacted entries currently marked won by contacted entries. Each order within 30 days of a first contact is counted once by assigning it to the earliest qualifying contact across overlapping windows. Influenced revenue is the net value of those orders.
+
+Comparison-group assignment is off by default. Enable `PRIORITY_HOLDOUT_ENABLED=true` only with business approval, because some at-risk customers will be hidden from reps and territory managers. The report compares observed orders and net revenue over a complete 30-day period after each enrolled customer's first recommendation date, starting the following day.
+
+## Sales tools APIs
+
+Apply `alembic upgrade head` to install the sales tools tables. The endpoints below use the same bearer authentication and customer scoping as the priority APIs. See the [OpenAPI specification](docs/openapi.yaml) for request fields.
+
+| Method and path under `/api/v1` | Usage |
+| --- | --- |
+| `GET /customers/{id}/cross-sell` | Get ranked offers with category adoption, peer counts and median annual category revenue. The peer cohort uses the same business-wide calculation for every authorized caller. |
+| `GET /customers/{id}/brief` | Get a profile, 12 calendar-month net revenue totals, recent orders, usual products, open daily alerts, offers and recent activities. A partial month is marked explicitly. Use `offset` to page the activities. |
+| `POST /customers/{id}/activities` | Record a `kind` and optional `notes`. Call, email, meeting, contact and contacted activities count toward contact suppression. |
+| `GET /data-quality/issues` | Admins and analysts see current counts and review status, including failed imports. Affected priorities carry customer-specific warnings. |
+| `PATCH /data-quality/issues/{id}` | Set a category review to `open`, `reviewed` or `resolved`, with an optional note. Reviews are audited and leave detected counts intact. |
+| `POST /targets` | Upsert a target by `scope` (`rep` or `territory`), `subject_id`, `month` in YYYY-MM format and decimal `amount`. Managers can write targets for assigned territories. Admins can write both kinds. |
+| `GET /forecasts` | Compare targets to seasonal forecasts. Reps see their own targets, managers see assigned territory targets, and admins and analysts can see both kinds. Defaults to the month after the as-of month. |
+| `PATCH /customers/{id}/visit-location` | Set latitude, longitude and visit duration for a scoped customer. |
+| `POST /visit-plans` | A rep supplies starting latitude and longitude and the working-day limit in minutes. The planner selects high-ranked open priorities, orders feasible stops by nearest estimated distance and lists excluded customers. |
+| `GET /visit-plans/{id}` | Read a stored plan subject to current scope. |
+| `POST /assistant/ask` | Optional answers to “Revenue this month” and “Customers with sales this month.” Enable with `PRIORITY_ASSISTANT_ENABLED=true`. Other questions return the available options. |
+
+Dated reads accept `as_of_date=YYYY-MM-DD` and default to the current UTC date. Collection endpoints support `limit` and `offset`. Forecasts use the same calendar month last year and report chronological mean absolute error in the configured currency. The displayed range is the forecast plus or minus that historical error, floored at zero. Forecasts exclude the as-of month from backtesting and return null figures when the required history is unavailable.
+
+Visit plans use straight-line estimates, an assumed speed of `PRIORITY_VISIT_SPEED_KMH`, and up to `PRIORITY_VISIT_CANDIDATE_LIMIT` ranked candidates. The work limit covers one-way travel between stops and time on site. Plans make no external map requests.
+
+Seed data includes demo targets and customer visit locations. Add `--with-data-errors` to the seed command to include duplicate names, an invalid future-dated order and a failed import on a disposable development database.
+
 ## Development and verification
 
 Install dependencies from `requirements.txt`, configure a reachable MySQL 8 and Redis instance, then run `python -m pytest -q`. Run Ruff with `ruff check .`. `python sample_training.py` exercises synthetic examples for the seven supported estimators without connecting to external systems.

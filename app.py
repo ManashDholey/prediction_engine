@@ -19,12 +19,16 @@ from routes.business import bp as business_bp
 from routes.dataset_routes import bp as dataset_bp
 from routes.integrations import bp as integration_bp
 from routes.intelligence import bp as intelligence_bp
+from routes.priorities import bp as priorities_bp
 from routes.reports import bp as reports_bp
+from routes.sales_tools import bp as sales_tools_bp
+from services.priority_config import PriorityConfig
 
 
 def create_app():
     app = Flask(__name__)
     app.config.from_object(Config)
+    app.config["PRIORITY_SETTINGS"] = PriorityConfig.from_environment()
     secret=os.environ.get("JWT_SECRET", "")
     if len(secret)<32: raise RuntimeError("JWT_SECRET must contain at least 32 characters")
     app.config.update(JWT_SECRET=secret, MAX_CONTENT_LENGTH=Config.MAX_CONTENT_LENGTH)
@@ -77,6 +81,8 @@ def create_app():
     def api_health(): return jsonify(data={'healthy':True})
     app.register_blueprint(intelligence_bp)
     app.register_blueprint(reports_bp)
+    app.register_blueprint(priorities_bp)
+    app.register_blueprint(sales_tools_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(admin_assignments_bp)
     app.register_blueprint(auth_bp)

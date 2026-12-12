@@ -1,4 +1,5 @@
 from datetime import date
+from itertools import islice
 
 from flask import Blueprint, abort, current_app, g, jsonify, request
 from sqlalchemy import insert, select, update
@@ -12,7 +13,7 @@ from platform_core.database import (
 )
 from platform_core.security import db
 from routes.business import scope
-from services.priority_data import order_history, quality_issues, utc_now
+from services.priority_data import order_history, utc_now
 from services.priority_generation import (
     generate,
     latest_warnings,
@@ -21,6 +22,7 @@ from services.priority_generation import (
 )
 from services.priority_outcomes import report
 from services.priority_rules import TYPES
+from services.sales_quality import customer_warnings, reviewed_issues
 from utils.http import json_object
 
 bp = Blueprint("priorities", __name__, url_prefix="/api/v1")
@@ -55,7 +57,7 @@ def parse_date(raw, *, allow_future=False):
 def scoped_entries():
     query = (
         select(priority_entries, customers.c.name.label("customer_name"))
-        .join(customers)
+        .join_from(priority_entries, customers)
         .where(scope())
     )
     if g.user["role"] in {"sales_rep", "territory_manager"}:
@@ -88,11 +90,17 @@ def render(connection, rows):
             ).mappings()
         }
     warnings = {}
+    affected = {}
     data = []
     for row in rows:
         day = row["as_of_date"]
         if day not in warnings:
             warnings[day] = latest_warnings(connection, day, settings())
+            affected[day] = customer_warnings(
+                connection,
+                {item["customer_id"] for item in rows if item["as_of_date"] == day},
+                day,
+            )
         snapshot = row["snapshot"]
         data.append(
             {
@@ -114,10 +122,48 @@ def render(connection, rows):
                     if product in catalog
                 ],
                 "status": row["status"],
-                "data_warnings": warnings[day],
+                "data_warnings": warnings[day] + affected[day][row["customer_id"]],
             }
         )
     return data
+
+
+def page_arguments(config):
+    try:
+        limit = int(request.args.get("limit", config.default_limit))
+        offset = int(request.args.get("offset", 0))
+        if not 1 <= limit <= config.max_limit or not 0 <= offset < 2**63 - limit:
+            raise ValueError
+    except ValueError:
+        abort(
+            400,
+            description=f"Limit must be an integer from 1 to {config.max_limit} and offset must be a nonnegative integer",
+        )
+    return limit, offset
+
+
+def ranked_entries(day, kind=None):
+    query = scoped_entries().where(priority_entries.c.as_of_date == day)
+    if kind is not None:
+        query = query.where(
+            priority_entries.c.snapshot["figures"][kind].as_string().is_not(None),
+        )
+    return query.order_by(
+        priority_entries.c.priority_score.desc(),
+        priority_entries.c.customer_id,
+    )
+
+
+def priority_page(connection, rows, day, limit, offset):
+    return jsonify(
+        data=render(connection, rows),
+        meta={
+            "as_of_date": day.isoformat(),
+            "limit": limit,
+            "offset": offset,
+            "data_warnings": latest_warnings(connection, day, settings()),
+        },
+    )
 
 
 def priority_list():
@@ -125,39 +171,37 @@ def priority_list():
     kind = request.args.get("type")
     if kind is not None and kind not in TYPES:
         abort(400, description="Unknown priority type")
-    try:
-        limit = int(request.args.get("limit", config.default_limit))
-        if not 1 <= limit <= config.max_limit:
-            raise ValueError
-    except ValueError:
-        abort(400, description=f"Limit must be an integer from 1 to {config.max_limit}")
+    limit, offset = page_arguments(config)
     now = utc_now()
-    day = now.date()
     with db().connect() as connection:
         suppressed = suppressed_customers(connection, now, config)
-        query = (
-            scoped_entries()
-            .where(priority_entries.c.as_of_date == day)
-            .order_by(
-                priority_entries.c.priority_score.desc(),
-                priority_entries.c.customer_id,
-            )
+        visible = (
+            row
+            for row in connection.execute(ranked_entries(now.date(), kind)).mappings()
+            if row["customer_id"] not in suppressed
         )
-        rows = []
-        for row in connection.execute(query).mappings():
-            if row["customer_id"] not in suppressed and (
-                kind is None or kind in row["snapshot"]["types"]
-            ):
-                rows.append(row)
-                if len(rows) == limit:
-                    break
-        return jsonify(
-            data=render(connection, rows),
-            meta={
-                "as_of_date": day.isoformat(),
-                "data_warnings": latest_warnings(connection, day, config),
-            },
-        )
+        page = list(islice(visible, offset, offset + limit))
+        return priority_page(connection, page, now.date(), limit, offset)
+
+
+def alert_list(kind):
+    limit, offset = page_arguments(settings())
+    raw_day = request.args.get("as_of_date")
+    day = parse_date(raw_day) if raw_day is not None else utc_now().date()
+    with db().connect() as connection:
+        query = ranked_entries(day, kind).limit(limit).offset(offset)
+        rows = connection.execute(query).mappings().all()
+        return priority_page(connection, rows, day, limit, offset)
+
+
+@bp.get("/alerts/reorder-due")
+def reorder_alerts():
+    return alert_list("reorder_due")
+
+
+@bp.get("/alerts/declining-spend")
+def declining_spend_alerts():
+    return alert_list("declining_spend")
 
 
 @bp.get("/my/priorities")
@@ -282,7 +326,13 @@ def outcomes():
 def issues():
     allow("admin", "analyst")
     with db().connect() as connection:
-        return jsonify(data=quality_issues(connection, utc_now().date(), settings()))
+        raw_day = request.args.get("as_of_date")
+        day = parse_date(raw_day) if raw_day is not None else utc_now().date()
+        limit, offset = page_arguments(settings())
+        return jsonify(
+            data=reviewed_issues(connection, day, settings())[offset : offset + limit],
+            meta={"as_of_date": day.isoformat(), "limit": limit, "offset": offset},
+        )
 
 
 @bp.post("/admin/priorities/generate")

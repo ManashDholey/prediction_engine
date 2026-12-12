@@ -5,6 +5,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     Column,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -124,5 +125,79 @@ disabled_users = Table(
     Column('disabled_at', DateTime, server_default=func.now(), nullable=False),
 )
 DISABLED_USER_TABLES = (disabled_users,)
+
+sale_lines = customers.join(orders).join(order_items)
+sale_amount = order_items.c.quantity * order_items.c.unit_price
+
+priority_entries = table(
+    'priority_entries',
+    fk('customer_id', 'customers'),
+    Column('as_of_date', Date, nullable=False, index=True),
+    Column('priority_score', Numeric(28, 4), nullable=False),
+    Column('value_at_risk', Numeric(24, 2), nullable=False),
+    Column('expansion_value', Numeric(24, 2), nullable=False),
+    Column('holdout', Boolean, nullable=False),
+    Column('comparison_enabled', Boolean, nullable=False),
+    Column('status', String(32), nullable=False),
+    Column('snapshot', JSON, nullable=False),
+    UniqueConstraint('customer_id', 'as_of_date'),
+)
+priority_status_history = table(
+    'priority_status_history',
+    fk('priority_id', 'priority_entries'),
+    fk('changed_by', 'users'),
+    Column('status', String(32), nullable=False),
+    Column('reason', String(255), nullable=False),
+    Column('notes', Text),
+    Column('snooze_until', Date),
+    Column('changed_at', DateTime, nullable=False, index=True),
+)
+priority_runs = table(
+    'priority_runs',
+    Column('as_of_date', Date, nullable=False, index=True),
+    Column('status', String(32), nullable=False),
+    Column('counts', JSON),
+    Column('error', Text),
+    Column('data_warnings', JSON),
+    Column('finished_at', DateTime),
+)
+priority_lock = Table(
+    'priority_lock', metadata,
+    Column('id', Integer, primary_key=True),
+)
+PRIORITY_TABLES = (priority_entries, priority_status_history, priority_runs, priority_lock)
+
+
+quality_reviews = Table(
+    'quality_reviews', metadata,
+    Column('id', Integer, primary_key=True, autoincrement=False),
+    Column('status', String(24), nullable=False),
+    Column('note', Text),
+    fk('reviewed_by', 'users'),
+    Column('reviewed_at', DateTime, nullable=False),
+)
+rep_targets = table(
+    'rep_targets', fk('rep_id', 'users'), Column('month', Date, nullable=False),
+    money('amount'), UniqueConstraint('rep_id', 'month'),
+)
+territory_targets = table(
+    'territory_targets', fk('territory_id', 'territories'), Column('month', Date, nullable=False),
+    money('amount'), UniqueConstraint('territory_id', 'month'),
+)
+customer_visit_locations = Table(
+    'customer_visit_locations', metadata,
+    Column('customer_id', Integer, ForeignKey('customers.id'), primary_key=True),
+    Column('latitude', Numeric(9, 6), nullable=False),
+    Column('longitude', Numeric(9, 6), nullable=False),
+    Column('duration_minutes', Integer, nullable=False),
+)
+visit_plans = table(
+    'visit_plans', fk('rep_id', 'users'), Column('as_of_date', Date, nullable=False),
+    Column('plan', JSON, nullable=False),
+)
+SALES_TOOLS_TABLES = (
+    quality_reviews, rep_targets, territory_targets, customer_visit_locations, visit_plans,
+)
+
 
 def engine(): return create_engine(os.environ['DATABASE_URL'],pool_pre_ping=True)
