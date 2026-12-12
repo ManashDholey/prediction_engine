@@ -34,3 +34,33 @@ def test_excel_connector_enforces_column_limit():
 def test_csv_connector_rejects_empty_data():
     with pytest.raises(ValueError, match='no data rows'):
         list(FileConnector(StringIO('external_id\n'), 'csv').batches())
+
+
+def test_rest_redirects_require_https():
+    from urllib.request import Request
+
+    from services.connectors import HTTPSRedirectHandler
+
+    handler = HTTPSRedirectHandler()
+    args = (Request("https://example.invalid/"), None, 302, "Found", {})
+    with pytest.raises(ValueError, match="HTTPS required"):
+        handler.redirect_request(*args, "http://example.invalid/export")
+    target = "https://example.invalid/export"
+    assert handler.redirect_request(*args, target).full_url == target
+
+
+def test_rest_connector_uses_https_redirect_handler(monkeypatch):
+    from services import connectors
+
+    class Opener:
+        def open(self, url, timeout):
+            assert url == "https://example.invalid/export"
+            return BytesIO(b'[{"quantity": 1}]')
+
+    def build(handler):
+        assert isinstance(handler, connectors.HTTPSRedirectHandler)
+        return Opener()
+
+    monkeypatch.setattr(connectors, "build_opener", build)
+    monkeypatch.setenv("SOURCE_REST_URL", "https://example.invalid/export")
+    assert list(connectors.RESTConnector().batches()) == [[{"quantity": 1}]]
