@@ -1,0 +1,204 @@
+<main>
+  <header class="heading">
+    <div>
+      <p class="eyebrow">{{page.section}}</p>
+      <h1>{{page.title}}</h1>
+      <p class="sub">{{config.intro}}</p>
+    </div>
+    <div class="row">
+      @for(key of config.tools;track key;let first=$first){<button
+        [class.primary]="first"
+        [disabled]="s.busy()"
+        (click)="run(key)"
+      >
+        {{spec[key]?.[0]}}</button
+      >} @if(s.source()){<button
+        class="icon"
+        aria-label="Refresh"
+        [disabled]="s.busy()"
+        (click)="s.reload()"
+      >
+        <ui-icon name="RefreshCw" /></button
+      >}
+    </div>
+  </header>
+  @if(!s.dialog()){<request-state />} @if(s.job();as job){
+  <section class="card" role="status">
+    <h2>Job {{job['id']}}</h2>
+    <p>{{job['status']}}</p>
+    @if(job['status']==='failed'){
+    <p class="error" role="alert">The job failed. Check the inputs and submit a new job.</p>
+    } @for(stats of rows(job['details']);track $index){
+    <p>Accepted · {{stats['accepted']}} &nbsp; Failed · {{stats['failed']}}</p>
+    }
+  </section>
+  } @if(s.selected();as item){
+  <section class="card">
+    <button (click)="s.close()"><ui-icon name="ArrowLeft" /> Back to list</button>
+    <h2 #focusItem class="item" tabindex="-1">{{caption(item)}}</h2>
+    <div class="row">
+      @for(key of actions();track key){<button
+        [class.red]="key==='deleteDataset'||key==='removeUser'"
+        (click)="run(key)"
+        [disabled]="s.busy()"
+      >
+        {{spec[key]?.[0]}}</button
+      >} @if(path==='models'){<button (click)="s.compare(item)">Pin for comparison</button>}
+    </div>
+    <dl>
+      @for(pair of fields(item);track pair[0]){
+      <dt>{{label(pair[0])}}</dt>
+      <dd>{{display(pair[1],pair[0],s.metadata().currency)}}</dd>
+      }
+    </dl>
+  </section>
+  }@else{ @if(tabs.length){
+  <div class="row tabs">
+    @for(key of tabs;track key){<button [attr.aria-pressed]="key===s.source()" (click)="s.load([key])">
+      {{key==='winback'?'Win-back':key==='reorder'?'Reorder due':key==='decline'?'Declining
+      spend':'Expansion'}}</button
+    >}
+  </div>
+  } @if(path==='territories'){
+  <section class="card">
+    <h2>Revenue by territory</h2>
+    <sales-chart [bars]="true" [rows]="rows(s.values().compare)" />
+  </section>
+  } @if(path==='forecasts'){<label
+    >Target month
+    <input
+      type="month"
+      [formControl]="month"
+      (change)="s.load(['forecasts'],0,month.value?{month:month.value}:{})" /></label
+  >} @if(s.metadata().data_warnings?.length){
+  <p class="error">{{display(s.metadata().data_warnings)}}</p>
+  } @if(s.values().outcomes;as summary){
+  <section class="card">
+    <h2>Priority outcomes</h2>
+    @for(record of rows(summary);track $index){
+    <dl>
+      @for(pair of fields(record);track pair[0]){
+      <dt>{{label(pair[0])}}</dt>
+      <dd>{{display(pair[1],pair[0],s.metadata().currency)}}</dd>
+      }
+    </dl>
+    }
+  </section>
+  } @if(path==='system'){ @if(s.status()==='loaded'){
+  <section class="card">
+    <h2>Service checks</h2>
+    @for(pair of entries(s.values());track pair[0]){
+    <p class="rank">{{label(pair[0])}} · {{display(pair[1])}}</p>
+    }
+  </section>
+  } }@else if(s.source()!=='outcomes'){
+  <section class="card table">
+    <header>
+      <h2>
+        {{s.source()?page.title:path==='reports'?'Session reports':path==='admin/ingestion'?'Session
+        sources':'Results'}}
+      </h2>
+      @if(path==='customers'){
+      <div class="field">
+        <ui-icon name="Search" /><input
+          type="search"
+          placeholder="Search customers"
+          aria-label="Search customers"
+          [formControl]="search"
+          (input)="changeTerm()"
+        />
+      </div>
+      }
+    </header>
+    @if(table().length){
+    <div class="overflow">
+      <div class="gridtable" role="table" [attr.aria-label]="page.title">
+        <div class="tr th" role="row">
+          @for(col of cols();track col){<span role="columnheader">{{label(col)}}</span
+          >}@if(path==='opportunities'){<span role="columnheader">Status</span>}<span role="columnheader"
+            >Details</span
+          >
+        </div>
+        <cdk-virtual-scroll-viewport
+          [itemSize]="60"
+          [style.height.px]="table().length>9?540:table().length*60"
+        >
+          <div class="tr" role="row" *cdkVirtualFor="let row of table()">
+            @for(col of cols();track col;let first=$first){<span
+              role="cell"
+              [title]="display(row[col],col,s.metadata().currency)"
+              >@if(first){<button class="text" (click)="choose(row)">
+                {{display(row[col],col,s.metadata().currency)}}</button
+              >}@else{ {{display(row[col],col,s.metadata().currency)}} }</span
+            >} @if(path==='opportunities'){<span role="cell"
+              ><select
+                [value]="row['status']||''"
+                [attr.aria-label]="'Change status for customer '+row['customer_id']"
+                [disabled]="s.working()"
+                (change)="change(row,$event)"
+              >
+                <option disabled value="">Set status</option>
+                @for(st of statuses;track st){
+                <option [value]="st">{{label(st)}}</option>
+                }
+              </select></span
+            >}
+            <span role="cell"
+              ><button class="icon" [attr.aria-label]="'Open '+caption(row)" (click)="choose(row)">
+                <ui-icon name="ChevronRight" /></button
+            ></span></div
+        ></cdk-virtual-scroll-viewport>
+      </div>
+    </div>
+    }@else if(!s.busy()&&!s.error()){
+    <div class="empty">
+      <ui-icon [name]="page.icon" />
+      <p>
+        {{filter.term()?'No matching customers.':s.source()?'No records are available.':'Use the actions
+        above to get started.'}}
+      </p>
+    </div>
+    } @if(s.paged()){
+    <footer class="row">
+      <span>Page {{s.page()}}</span
+      ><button [disabled]="!s.offset()||s.busy()" (click)="s.pageBy(-1)">Previous</button
+      ><button [disabled]="!s.canNext()||s.busy()" (click)="s.pageBy(1)">Next</button>
+    </footer>
+    }
+  </section>
+  } } @if(s.comparison();as pinned){
+  <section class="card">
+    <header>
+      <h2>Pinned · {{caption(pinned)}}</h2>
+      <button (click)="s.compare(null)">Unpin</button>
+    </header>
+    <p>{{display(pinned['metrics'])}}</p>
+  </section>
+  } @for(section of sections();track section.key){
+  <section class="card">
+    <header>
+      <h2>{{label(section.key)}}</h2>
+      @if(section.key==='report'){<button
+        (click)="s.submit({key:'download',options:{id:display(rows(section.value)[0]['id'],'id')}})"
+      >
+        Download CSV</button
+      >} @if(section.key==='preview'){
+      <div class="row">
+        <button [disabled]="!canMove(-1)" (click)="preview(-1)">Previous</button
+        ><button [disabled]="!canMove(1)" (click)="preview(1)">Next</button>
+      </div>
+      }
+    </header>
+    @for(record of rows(section.value);track $index){
+    <dl>
+      @for(pair of fields(record);track pair[0]){
+      <dt>{{label(pair[0])}}</dt>
+      <dd>{{display(pair[1],pair[0],s.metadata().currency)}}</dd>
+      }
+    </dl>
+    }@empty{
+    <p class="empty">No records available.</p>
+    }
+  </section>
+  } @if(s.dialog()){<action-form />}
+</main>

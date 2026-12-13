@@ -1,0 +1,57 @@
+<main class="login">
+  <section class="entry">
+    <header>
+      <brand-mark /><button class="icon" aria-label="Toggle theme" (click)="theme.toggle()">
+        <ui-icon [name]="theme.dark()?'Sun':'Moon'" />
+      </button>
+    </header>
+    <form (ngSubmit)="submit()" [formGroup]="form">
+      <p class="eyebrow">Sales intelligence</p>
+      <h1>Welcome back</h1>
+      <p class="sub">Sign in to your Meridian workspace.</p>
+      <label for="email">Email address</label>
+      <div class="field">
+        <ui-icon name="Mail" /><input
+          id="email"
+          formControlName="email"
+          type="email"
+          autocomplete="username"
+          placeholder="you@company.com"
+        />
+      </div>
+      @if(form.controls.email.touched && form.controls.email.invalid){<small role="alert"
+        >Enter a valid email address.</small
+      >}
+      <label for="password">Password</label>
+      <div class="field">
+        <ui-icon name="LockKeyhole" /><input
+          #pw
+          id="password"
+          formControlName="password"
+          type="password"
+          autocomplete="current-password"
+          placeholder="Enter your password"
+        /><button
+          type="button"
+          class="icon"
+          [attr.aria-label]="pw.type==='password'?'Show password':'Hide password'"
+          (click)="pw.type=pw.type==='password'?'text':'password'"
+        >
+          <ui-icon [name]="pw.type==='password'?'Eye':'EyeOff'" />
+        </button>
+      </div>
+      @if(form.controls.password.touched && form.controls.password.invalid){<small role="alert"
+        >Enter your password.</small
+      >} @if(auth.error();as e){
+      <p class="error" role="alert">{{e.message}}</p>
+      }
+      <button mat-flat-button type="submit" class="primary enter" [disabled]="auth.busy()">
+        {{auth.busy()?'Signing in…':'Sign in'}} <ui-icon name="ArrowRight" />
+      </button>
+    </form>
+    <footer><ui-icon name="ShieldCheck" /> Secure workspace access</footer>
+  </section>
+  <div class="scenery" aria-hidden="true">
+    <div class="caption"><span>37° 48′ N</span> <i></i> <span>122° 28′ W</span></div>
+  </div>
+</main>
