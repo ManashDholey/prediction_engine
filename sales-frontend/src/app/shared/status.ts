@@ -5,7 +5,10 @@ import { WorkspaceStore } from '../features/workspace.store';
   template: `
     @if (store.error(); as e) {
       <div class="error" role="alert">
-        {{ e.message }} <button (click)="store.retry()">Retry</button>
+        {{ e.message }}
+        @if (store.retryRequest()) {
+          <button type="button" (click)="store.retry()">Retry</button>
+        }
       </div>
     }
     @if (store.busy() && !store.working()) {
@@ -13,8 +16,10 @@ import { WorkspaceStore } from '../features/workspace.store';
     }
     @if (store.working()) {
       <div role="status" class="row">
-        Working… <progress max="100" [attr.value]="store.progress() || null"></progress
-        ><button (click)="store.cancel()">Cancel</button>
+        Working… <progress max="100" [attr.value]="store.progress() || null"></progress>
+        @if (!store.dialog()) {
+          <button type="button" (click)="store.cancel()">Cancel</button>
+        }
       </div>
     }
   `,

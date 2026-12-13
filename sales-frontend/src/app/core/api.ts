@@ -136,6 +136,12 @@ export function label(k: string) {
     .replace(/([a-z])([A-Z])/g, '$1 $2')
     .replace(/^./, (s) => s.toUpperCase());
 }
+// Intl accepts decimal strings directly. Converting through Number first can lose cents.
+function isAmount(value: unknown): value is number | `${number}` {
+  return typeof value === 'number'
+    ? Number.isFinite(value)
+    : typeof value === 'string' && /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(value);
+}
 export function display(v: unknown, k = '', currency = environment.currency): string {
   if (v === null || v === undefined || v === '') return '—';
   if (Array.isArray(v)) return v.map((x) => display(x, k, currency)).join(' · ') || '—';
@@ -147,12 +153,12 @@ export function display(v: unknown, k = '', currency = environment.currency): st
     /(revenue|amount|price|at_risk|estimated_value|expansion_value|monetary|target|forecast|gap_to_target|spend)$/.test(
       k,
     ) &&
-    Number.isFinite(Number(v))
+    isAmount(v)
   )
     return new Intl.NumberFormat(undefined, {
       style: 'currency',
       currency: /^[A-Z]{3}$/.test(currency) ? currency : environment.currency,
-    }).format(Number(v));
+    }).format(v);
   if (
     typeof v === 'string' &&
     (/^\d{4}-\d\d-\d\d(T.*)?$/.test(v) || v.endsWith(' GMT')) &&

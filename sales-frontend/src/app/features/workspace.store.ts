@@ -14,6 +14,7 @@ import {
   catchError,
   takeUntil,
   timer,
+  timeout,
   map,
   takeWhile,
   throwError,
@@ -29,12 +30,37 @@ import {
 } from '../shared/state';
 import { Api, asRows, Options, failure, isRow } from '../core/api';
 import { AuthStore } from '../core/auth';
-import { Key, Row, Meta } from '../core/contracts';
+import { Key, Row, Meta, routes } from '../core/contracts';
 type Entity = { id: string; record: Row };
 export type Task = { key: Key; options?: Options; title?: string };
+type Params = Record<string, string | number>;
+type RetryRequest =
+  | { kind: 'list' }
+  | { kind: 'detail'; keys: Key[] }
+  | { kind: 'read'; key: Key; id?: string | number; query?: Params }
+  | { kind: 'change'; id: string | number; status: string };
+
+const runningStates = ['queued', 'running', 'pending', 'started'];
+const terminalStates = ['completed', 'completed_with_errors', 'failed'];
+const pollDeadlineMs = 180_000;
+const requestTimeoutMs = 30_000;
+const timedOut = () => throwError(() => ({ code: 408 }));
+
+// Form writes must be resubmitted explicitly. Never cache credentials, files or arbitrary bodies.
+function retryFor(key: Key, options: Options): RetryRequest | null {
+  const { id, query, body } = options;
+  if (routes[key][0] === 'GET') return { kind: 'read', key, id, query: query && { ...query } };
+  if (key === 'change' && id != null && isRow(body) && typeof body['status'] === 'string') {
+    return { kind: 'change', id, status: body['status'] };
+  }
+  return null;
+}
+
 type Set = Partial<Record<Key, unknown>>;
 const base = {
-  source: null as Key | null,
+  listKeys: [] as Key[],
+  filters: {} as Params,
+  retryRequest: null as RetryRequest | null,
   query: '',
   values: {} as Set,
   metadata: {} as Meta,
@@ -78,6 +104,7 @@ export const WorkspaceStore = signalStore(
   withPagination(),
   withEntities<Entity>(),
   withState(base),
+  withComputed((s) => ({ source: computed<Key | null>(() => s.listKeys()[0] ?? null) })),
   withComputed((s) => ({
     rows: computed(() => s.entities().map((e) => e.record)),
     paged: computed(() => pageKeys.includes(s.source()!)),
@@ -90,15 +117,9 @@ export const WorkspaceStore = signalStore(
   withMethods((s, api = inject(Api), notify = inject(Notifications), auth = inject(AuthStore)) => {
     const stop = new Subject<void>(),
       searchStop = new Subject<void>();
-    let retry = () => {},
-      root: Key[] = [],
-      query: Record<string, string | number> = {};
     function reset() {
       stop.next();
       searchStop.next();
-      root = [];
-      query = {};
-      retry = () => {};
       patchState(s, base, { offset: 0, limit: 20 }, initial, removeAllEntities());
     }
     function failed(e: unknown) {
@@ -115,7 +136,7 @@ export const WorkspaceStore = signalStore(
                 .call(k, {
                   id,
                   query: {
-                    ...(!detail ? query : {}),
+                    ...(!detail ? s.filters() : {}),
                     ...(pageKeys.includes(k)
                       ? { limit: s.limit(), offset: detail ? 0 : s.offset() }
                       : {}),
@@ -128,11 +149,11 @@ export const WorkspaceStore = signalStore(
             takeUntil(stop),
             tap((list) => {
               const values = Object.fromEntries(list.map((x) => [x.key, x.data]));
-              if (detail) patchState(s, { detail: values }, loaded());
+              if (detail) patchState(s, { detail: values, retryRequest: null }, loaded());
               else
                 patchState(
                   s,
-                  { values, metadata: list[0].meta },
+                  { values, metadata: list[0].meta, retryRequest: null },
                   setAllEntities(items(list[0].data)),
                   loaded(),
                 );
@@ -142,15 +163,15 @@ export const WorkspaceStore = signalStore(
         }),
       ),
     );
-    function load(keys: Key[], offset = 0, extra: Record<string, string | number> = {}) {
+    function load(keys: Key[], offset = 0, extra: Params = {}) {
       if (s.working()) return;
       stop.next();
-      root = keys;
-      query = extra;
       patchState(
         s,
         {
-          source: keys[0] ?? null,
+          listKeys: [...keys],
+          filters: { ...extra },
+          retryRequest: keys.length ? { kind: 'list' } : null,
           offset,
           selected: null,
           detail: {},
@@ -161,7 +182,6 @@ export const WorkspaceStore = signalStore(
         },
         removeAllEntities(),
       );
-      retry = () => load(keys, offset, extra);
       if (keys.length) read({ keys, detail: false });
       else patchState(s, loaded());
     }
@@ -169,35 +189,57 @@ export const WorkspaceStore = signalStore(
       if (s.working()) return;
       searchStop.next();
       stop.next();
-      patchState(s, { selected, detail: {}, dialog: null }, loaded());
-      retry = () => open(selected, keys);
+      patchState(
+        s,
+        {
+          selected,
+          detail: {},
+          dialog: null,
+          retryRequest: keys.length ? { kind: 'detail', keys: [...keys] } : null,
+        },
+        loaded(),
+      );
       if (keys.length) read({ keys, id: String(s.selectedId()), detail: true });
     }
     function close() {
       stop.next();
-      retry = () => {};
       patchState(
         s,
-        { selected: null, detail: {}, dialog: null, progress: 0, job: null, working: false },
+        {
+          retryRequest: null,
+          selected: null,
+          detail: {},
+          dialog: null,
+          progress: 0,
+          job: null,
+          working: false,
+        },
         loaded(),
       );
     }
     function poll(key: 'trainJob' | 'ingestJob', id: string | number) {
-      retry = () => submit({ key, options: { id } });
+      patchState(s, { retryRequest: { kind: 'read', key, id }, dialog: null });
       return timer(0, 2000).pipe(
-        exhaustMap((i) => (i >= 90 ? throwError(() => ({ code: 408 })) : api.call(key, { id }))),
-        map((r) => r.data),
-        takeWhile(
-          (job) => ['queued', 'running', 'pending', 'started'].includes(job.status.toLowerCase()),
-          true,
+        exhaustMap(() =>
+          api.call(key, { id }).pipe(timeout({ first: requestTimeoutMs, with: timedOut })),
         ),
+        // The deadline must stay active even while exhaustMap ignores ticks.
+        takeUntil(timer(pollDeadlineMs).pipe(mergeMap(timedOut))),
+        map(({ data }) => {
+          const status = typeof data.status === 'string' ? data.status.toLowerCase() : '';
+          if (!runningStates.includes(status) && !terminalStates.includes(status)) {
+            throw { code: 422 };
+          }
+          return { ...data, status };
+        }),
+        takeWhile((job) => runningStates.includes(job.status), true),
         tap((job) => {
           patchState(s, { job, dialog: null });
-          if (['completed', 'completed_with_errors', 'failed'].includes(job.status)) {
-            patchState(s, { working: false }, loaded());
+          if (terminalStates.includes(job.status)) {
+            patchState(s, { working: false, retryRequest: null }, loaded());
             if (job.status === 'completed' && key === 'trainJob') {
               notify.show('Training complete');
-              if (root[0] === 'models') load(['models']);
+              if (s.source() === 'models') reload();
             }
           }
         }),
@@ -207,13 +249,13 @@ export const WorkspaceStore = signalStore(
       pipe(
         exhaustMap(({ key, options = {}, title }) => {
           const before = s.entities();
-          const submittedFrom = s.dialog();
           stop.next();
-          patchState(s, loading, { progress: 0, working: true, job: null });
-          retry = () => {
-            if (submittedFrom) patchState(s, loaded());
-            else submit({ key, options, title });
-          };
+          patchState(s, loading, {
+            progress: 0,
+            working: true,
+            job: null,
+            retryRequest: s.dialog() ? null : retryFor(key, options),
+          });
           if (key === 'change') {
             const status = (options.body as Row)['status'];
             patchState(
@@ -233,7 +275,7 @@ export const WorkspaceStore = signalStore(
                       patchState(s, { dialog: null, job: { id: data['job_id'], status: 'queued' } });
                       return poll(key === 'train' ? 'trainJob' : 'ingestJob', String(data['job_id']));
                     }
-                    patchState(s, { working: false, dialog: null }, loaded());
+                    patchState(s, { working: false, dialog: null, retryRequest: null }, loaded());
                     if (data instanceof Blob) {
                       const a = document.createElement('a');
                       a.href = URL.createObjectURL(data);
@@ -278,9 +320,8 @@ export const WorkspaceStore = signalStore(
                       patchState(s, { detail: { [key]: data } });
                     } else if (key === 'preview') {
                       patchState(s, { detail: { preview: data }, metadata: meta });
-                    } else if (key !== 'change' && root.length) load(root, s.offset(), query);
+                    } else if (key !== 'change' && s.listKeys().length) reload();
                     if (title) notify.show(title);
-                    retry = () => {};
                     return of(data);
                   }),
                 );
@@ -294,20 +335,44 @@ export const WorkspaceStore = signalStore(
         }),
       ),
     );
+    function reload() {
+      load(s.listKeys(), s.offset(), s.filters());
+    }
+    function retry() {
+      const request = s.retryRequest();
+      if (!request || s.busy()) return;
+      switch (request.kind) {
+        case 'list':
+          return reload();
+        case 'detail': {
+          const selected = s.selected();
+          if (selected) open(selected, request.keys);
+          return;
+        }
+        case 'read':
+          return submit({ key: request.key, options: { id: request.id, query: request.query } });
+        case 'change':
+          return submit({
+            key: 'change',
+            options: { id: request.id, body: { status: request.status } },
+            title: 'Opportunity updated',
+          });
+      }
+    }
     return {
       reset,
       load,
       open,
       submit,
       close,
-      retry: () => retry(),
-      pageBy: (delta: number) => load(root, s.offset() + s.limit() * delta, query),
-      reload: () => load(root, s.offset(), query),
-      show: (dialog: Key | null) => patchState(s, { dialog }, loaded()),
+      retry,
+      pageBy: (delta: number) => load(s.listKeys(), s.offset() + s.limit() * delta, s.filters()),
+      reload,
+      show: (dialog: Key | null) => patchState(s, { dialog, retryRequest: null }, loaded()),
       compare: (comparison: Row | null) => patchState(s, { comparison }),
       cancel() {
         stop.next();
-        patchState(s, { working: false, job: null, progress: 0 }, loaded());
+        patchState(s, { working: false, job: null, progress: 0, retryRequest: null }, loaded());
       },
       search: rxMethod<string>(
         pipe(
@@ -319,7 +384,7 @@ export const WorkspaceStore = signalStore(
           ),
           tap((term) => {
             patchState(s, { query: term });
-            load(root);
+            load(s.listKeys(), 0, s.filters());
           }),
         ),
       ),

@@ -133,6 +133,7 @@ export class ActionForm implements AfterViewInit {
       ctrl.setErrors({ file: true });
   }
   send() {
+    if (this.s.busy()) return;
     this.form.markAllAsTouched();
     if (!this.form.valid) return;
     const data: Row = {},

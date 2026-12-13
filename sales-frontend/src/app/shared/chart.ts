@@ -55,13 +55,15 @@ export class SalesChart {
       const fill = ctx.createLinearGradient(0, 0, 0, 250);
       fill.addColorStop(0, 'rgba(19,168,148,.32)');
       fill.addColorStop(1, 'rgba(19,168,148,.01)');
+      // Use numeric coordinates for geometry only. Keep exact API values for labels.
+      const rows = this.rows();
       const chart = new Chart(ctx, {
         type: this.bars() ? 'bar' : 'line',
         data: {
-          labels: this.rows().map((x) => String(x['month'] ?? 'Area ' + x['territory_id'])),
+          labels: rows.map((x) => String(x['month'] ?? 'Area ' + x['territory_id'])),
           datasets: [
             {
-              data: this.rows().map((x) => Number(x['revenue'])),
+              data: rows.map((x) => Number(x['revenue'])),
               backgroundColor: this.bars() ? teal : fill,
               borderColor: teal,
               borderWidth: 2,
@@ -75,7 +77,9 @@ export class SalesChart {
           animation: false,
           maintainAspectRatio: false,
           interaction: { intersect: false, mode: 'index' },
-          plugins: { tooltip: { callbacks: { label: (t) => display(t.raw, 'revenue') } } },
+          plugins: {
+            tooltip: { callbacks: { label: (t) => display(rows[t.dataIndex]['revenue'], 'revenue') } },
+          },
           scales: {
             x: { ticks: { color: ink, maxTicksLimit: 8 }, grid: { display: false } },
             y: {
